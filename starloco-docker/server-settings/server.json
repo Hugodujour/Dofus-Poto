@@ -1,9 +1,9 @@
 {
   "rates": {
     "xp": 5,
-    "drop": 5,
+    "drop": 2,
     "prospectThreshold": 0,
-    "kamas": 5,
+    "kamas": 2,
     "job": 5,
     "fm": 5,
     "honor": 5
@@ -11,7 +11,7 @@
   "character": {
     "startLevel": 1,
     "startKamas": 0,
-    "startMessage": "Welcome to StarLoco !",
+    "startMessage": "Welcome to Dofus-Poto!",
     "startMap": -1,
     "startCell": -1
   },
@@ -33,5 +33,5 @@
     "event": false,
     "timeBetweenEvent": 60
   },
-  "updatedAt": 1797540202290
+  "updatedAt": 1797540706241
 }
