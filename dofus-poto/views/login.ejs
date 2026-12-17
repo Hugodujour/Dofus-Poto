@@ -1,0 +1,46 @@
+<%- include('partials/head') %>
+<div class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="7" width="16" height="12" rx="4"></rect>
+          <path d="M12 3v4"></path>
+          <circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"></circle>
+          <circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"></circle>
+          <path d="M9 16.5h6"></path>
+        </svg>
+      </span>
+      <div>
+        <strong>Dofus-poto</strong>
+        <small>Console d'administration</small>
+      </div>
+    </div>
+
+    <% if (loggedOut) { %>
+      <div class="alert alert-info">Vous êtes déconnecté.</div>
+    <% } %>
+    <% if (error) { %>
+      <div class="alert alert-danger"><%= error %></div>
+    <% } %>
+
+    <form method="post" action="/login" class="auth-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="next" value="<%= next %>">
+      <div class="field">
+        <label for="username">Nom d'utilisateur</label>
+        <input id="username" type="text" name="username" value="<%= username %>" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" name="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
+    </form>
+
+    <% if (isDefaultPassword) { %>
+      <p class="auth-hint">Identifiants par défaut : <code><%= adminUser %></code> / <code>admin</code>. Configurez <code>DOFUS_POTO_PASSWORD</code> pour les changer.</p>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/footer') %>

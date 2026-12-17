@@ -1,0 +1,139 @@
+<%- include('partials/head') %>
+<div class="app-shell">
+  <%- include('partials/sidebar') %>
+  <div class="main">
+    <%- include('partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('partials/flash') %>
+    </div>
+    <main class="content">
+      <section class="hero-card">
+        <div>
+          <p class="eyebrow">Pilotage du serveur</p>
+          <h2>Bienvenue dans votre console Dofus-poto</h2>
+          <p>Gérez les bots, leurs conversations et les réglages du serveur de jeu depuis un seul endroit. Les modifications sont appliquées à chaud.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/bots/new">+ Nouveau bot</a>
+          <a class="btn btn-outline" href="/server">Réglages serveur</a>
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <article class="stat-card">
+          <span class="stat-label">Bots actifs</span>
+          <strong><%= stats.enabledBots %><small>/ <%= stats.totalBots %></small></strong>
+          <a href="/bots" class="stat-link">Gérer les bots</a>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Voyageurs</span>
+          <strong><%= stats.travelers %><small>dont <%= stats.convoys %> convois</small></strong>
+          <span class="stat-meta"><%= stats.staticBots %> bots statiques</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Conversations</span>
+          <strong><%= stats.totalConversations %></strong>
+          <span class="stat-meta"><%= stats.localConversations %> locales · <%= stats.incarnamConversations %> Incarnam</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">Transitions de cartes</span>
+          <strong><%= stats.edgeMaps %></strong>
+          <span class="stat-meta"><%= stats.disabledBots %> bot(s) inactif(s)</span>
+        </article>
+      </section>
+
+      <div class="two-columns">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3>Rates du serveur</h3>
+              <p>Valeurs actuellement appliquées par le serveur de jeu.</p>
+            </div>
+            <a class="btn btn-sm btn-outline" href="/server">Modifier</a>
+          </div>
+          <% if (serverSettings) { %>
+            <div class="rate-grid">
+              <div class="rate-tile"><span>XP</span><strong>x<%= serverSettings.rates.xp %></strong></div>
+              <div class="rate-tile"><span>Drop</span><strong>x<%= serverSettings.rates.drop %></strong></div>
+              <div class="rate-tile"><span>Kamas</span><strong>x<%= serverSettings.rates.kamas %></strong></div>
+              <div class="rate-tile"><span>Métiers</span><strong>x<%= serverSettings.rates.job %></strong></div>
+              <div class="rate-tile"><span>Forgemagie</span><strong>x<%= serverSettings.rates.fm %></strong></div>
+              <div class="rate-tile"><span>Honneur</span><strong>x<%= serverSettings.rates.honor %></strong></div>
+              <div class="rate-tile wide"><span>Seuil de prospection</span><strong><%= serverSettings.rates.prospectThreshold %></strong></div>
+            </div>
+          <% } else { %>
+            <p class="muted">Réglages serveur indisponibles.</p>
+          <% } %>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3>Cartes les plus peuplées</h3>
+              <p>Bots statiques par carte.</p>
+            </div>
+          </div>
+          <% if (topMaps.length) { %>
+            <div class="bar-list">
+              <% const maxCount = topMaps[0].count || 1; %>
+              <% topMaps.forEach((entry) => { %>
+                <div class="bar-row">
+                  <span class="bar-label">Carte #<%= entry.mapId %></span>
+                  <div class="bar-track"><span class="bar-fill" style="width: <%= Math.round((entry.count / maxCount) * 100) %>%"></span></div>
+                  <span class="bar-value"><%= entry.count %></span>
+                </div>
+              <% }); %>
+            </div>
+          <% } else { %>
+            <p class="muted">Aucun bot statique pour le moment.</p>
+          <% } %>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>Bots récents</h3>
+            <p>Les premiers bots de la configuration.</p>
+          </div>
+          <a class="btn btn-sm btn-outline" href="/bots">Tout voir</a>
+        </div>
+        <% if (recentBots.length) { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>État</th>
+                  <th>Type</th>
+                  <th>Position / Route</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% recentBots.forEach((bot) => { %>
+                  <tr>
+                    <td><strong><%= bot.name %></strong></td>
+                    <td>
+                      <% if (helpers.isBotEnabled(bot)) { %>
+                        <span class="badge badge-ok">Actif</span>
+                      <% } else { %>
+                        <span class="badge badge-muted">Inactif</span>
+                      <% } %>
+                    </td>
+                    <td><span class="badge badge-type"><%= helpers.botTypeLabel(bot) %></span></td>
+                    <td class="mono"><%= helpers.botRouteLabel(bot) %></td>
+                    <td class="text-right"><a class="btn btn-sm btn-ghost" href="/bots/<%= encodeURIComponent(bot.name) %>/edit">Modifier</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty-state">Aucun bot configuré pour le moment.</div>
+        <% } %>
+      </section>
+    </main>
+  </div>
+</div>
+<%- include('partials/footer') %>

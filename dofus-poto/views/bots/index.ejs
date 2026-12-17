@@ -1,0 +1,106 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <section class="card">
+        <div class="toolbar">
+          <form method="get" action="/bots" class="search-form">
+            <input type="search" name="q" value="<%= q %>" placeholder="Rechercher un bot, une carte, un type…" aria-label="Rechercher">
+            <button type="submit" class="btn btn-outline">Filtrer</button>
+            <% if (q) { %><a class="btn btn-ghost" href="/bots">Réinitialiser</a><% } %>
+          </form>
+          <a class="btn btn-primary" href="/bots/new">+ Nouveau bot</a>
+        </div>
+        <div class="table-meta">
+          <span><%= bots.length %> bot(s) affiché(s) sur <%= totalBots %></span>
+          <span class="muted"><%= stats.enabledBots %> actif(s) · <%= stats.staticBots %> statique(s) · <%= stats.travelers %> voyageur(s)</span>
+        </div>
+
+        <% if (bots.length) { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Bot</th>
+                  <th>État</th>
+                  <th>Type</th>
+                  <th>Position / Route</th>
+                  <th>Profil</th>
+                  <th>Phrases</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% bots.forEach((bot) => { %>
+                  <% const enabled = helpers.isBotEnabled(bot); %>
+                  <tr>
+                    <td>
+                      <div class="identity">
+                        <span class="avatar-sm"><%= String(bot.name || '?').slice(0, 1).toUpperCase() %></span>
+                        <div>
+                          <strong><%= bot.name %></strong>
+                          <span class="color-dots">
+                            <% (Array.isArray(bot.colors) ? bot.colors : []).forEach((color) => { %>
+                              <% if (/^[0-9a-fA-F]{6}$/.test(String(color))) { %>
+                                <i style="background:#<%= color %>" title="#<%= color %>"></i>
+                              <% } %>
+                            <% }); %>
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <% if (enabled) { %>
+                        <span class="badge badge-ok">Actif</span>
+                      <% } else { %>
+                        <span class="badge badge-muted">Inactif</span>
+                      <% } %>
+                    </td>
+                    <td><span class="badge badge-type"><%= helpers.botTypeLabel(bot) %></span></td>
+                    <td class="mono route-cell"><%= helpers.botRouteLabel(bot) %></td>
+                    <td>
+                      <span>Niv. <%= bot.level %></span>
+                      <small><%= helpers.breedLabel(bot.breed) %> · <%= helpers.sexLabel(bot.sex) %></small>
+                    </td>
+                    <td>
+                      <span><%= Array.isArray(bot.phrases) ? bot.phrases.length : 0 %></span>
+                      <% if (!Array.isArray(bot.phrases) || !bot.phrases.length) { %><small>globales</small><% } %>
+                    </td>
+                    <td>
+                      <div class="row-actions">
+                        <a class="btn btn-sm btn-outline" href="/bots/<%= encodeURIComponent(bot.name) %>/edit">Modifier</a>
+                        <form method="post" action="/bots/<%= encodeURIComponent(bot.name) %>/toggle">
+                          <input type="hidden" name="_csrf" value="<%= csrf %>">
+                          <input type="hidden" name="returnTo" value="/bots">
+                          <button type="submit" class="btn btn-sm btn-<%= enabled ? 'warn' : 'ok' %>">
+                            <%= enabled ? 'Désactiver' : 'Activer' %>
+                          </button>
+                        </form>
+                        <form method="post" action="/bots/<%= encodeURIComponent(bot.name) %>/delete" data-confirm="Supprimer définitivement le bot « <%= bot.name %> » ?">
+                          <input type="hidden" name="_csrf" value="<%= csrf %>">
+                          <button type="submit" class="btn btn-sm btn-danger">Supprimer</button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty-state">
+            <strong>Aucun bot trouvé</strong>
+            <p><%= q ? 'Essayez une autre recherche ou réinitialisez le filtre.' : 'Créez votre premier bot pour animer Incarnam.' %></p>
+            <% if (!q) { %><a class="btn btn-primary" href="/bots/new">+ Nouveau bot</a><% } %>
+          </div>
+        <% } %>
+      </section>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

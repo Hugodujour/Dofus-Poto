@@ -1,0 +1,278 @@
+secrets:
+  starloco_db_password_secret:
+    file: ./secrets/starloco_db_password.secret
+  exchange_key_secret:
+    file: ./secrets/exchange_key.secret
+
+networks:
+  starloco:
+    driver: bridge
+
+services:
+  mariadb:
+    image: mariadb:11.3
+    container_name: mariadb
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: starloco_login
+      MARIADB_USER: ${STARLOCO_DB_USER:-starloco}
+      MARIADB_PASSWORD: ${STARLOCO_DB_PASSWORD}
+    command: --bind-address=0.0.0.0
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./db-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:6379:6379"
+    environment:
+      REDIS_ARG: "--save 60 1000 --appendonly yes"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  login:
+    build:
+      context: ./login
+      dockerfile: Dockerfile
+      args:
+        STARLOCO_LOGIN_REPO: ${STARLOCO_LOGIN_REPO:-https://github.com/tiboitel/StarLoco-Login.git}
+        STARLOCO_LOGIN_REF: ${STARLOCO_LOGIN_REF:-v1.0.3}
+        STARLOCO_LOGIN_JAR: ${STARLOCO_LOGIN_JAR:-login.jar}
+    container_name: login
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:450:450"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    secrets:
+      - starloco_db_password_secret
+      - exchange_key_secret
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m -Djavax.net.ssl.trustStoreType=JKS -Djavax.net.ssl.keyStoreType=JKS -DmariaDB=true"
+      MARIADB_HOST: mariadb
+      STARLOCO_DB_USER: ${STARLOCO_DB_USER:-starloco}
+      STARLOCO_DB_PASSWORD_FILE: /run/secrets/starloco_db_password_secret
+      GAME_SERVER_IP: ${GAME_SERVER_IP:-127.0.0.1}
+      GAME_SERVER_ID: ${GAME_SERVER_ID:-601}
+      GAME_SERVER_KEY: ${GAME_SERVER_KEY:-shogun}
+      GAME_SERVER_NAME: ${GAME_SERVER_NAME:-StarLoco}
+      GAME_SERVER_VERSION: ${GAME_SERVER_VERSION:-1.39.8}
+      EXCHANGE_KEY_FILE: /run/secrets/exchange_key_secret
+    healthcheck:
+      test: ["CMD", "sh", "-c", "nc -z 127.0.0.1 450 && nc -z 127.0.0.1 666"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  game:
+    build:
+      context: ./game
+      dockerfile: Dockerfile
+      args:
+        STARLOCO_GAME_REPO: ${STARLOCO_GAME_REPO:-https://github.com/StarLoco/StarLoco-Game.git}
+        STARLOCO_GAME_REF: ${STARLOCO_GAME_REF:-v1.0.6}
+        STARLOCO_GAME_JAR: ${STARLOCO_GAME_JAR:-game.jar}
+    container_name: game
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:5555:5555"
+    volumes:
+      - ./bot:/app/bot:ro
+      - ./server-settings:/app/server-settings:ro
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      login:
+        condition: service_healthy
+    secrets:
+      - starloco_db_password_secret
+      - exchange_key_secret
+    environment:
+      JAVA_OPTS: "-Xms512m -Xmx1024m -Djavax.net.ssl.trustStoreType=JKS -Djavax.net.ssl.keyStoreType=JKS -DmariaDB=true"
+      MARIADB_HOST: mariadb
+      STARLOCO_DB_USER: ${STARLOCO_DB_USER:-starloco}
+      STARLOCO_DB_PASSWORD_FILE: /run/secrets/starloco_db_password_secret
+      GAME_SERVER_IP: ${GAME_SERVER_IP:-127.0.0.1}
+      GAME_SERVER_ID: ${GAME_SERVER_ID:-601}
+      GAME_SERVER_KEY: ${GAME_SERVER_KEY:-starloco}
+      GAME_SERVER_NAME: ${GAME_SERVER_NAME:-StarLoco}
+      GAME_SERVER_VERSION: ${GAME_SERVER_VERSION:-1.39.8}
+      EXCHANGE_KEY_FILE: /run/secrets/exchange_key_secret
+      RATE_XP: ${RATE_XP:-1}
+      RATE_DROP: ${RATE_DROP:-1}
+      RATE_DROP_THRESHOLD: ${RATE_DROP_THRESHOLD:-1}
+      RATE_JOB: ${RATE_JOB:-1}
+      RATE_FM: ${RATE_FM:-1}
+      RATE_HONOR: ${RATE_HONOR:-1}
+      RATE_KAMAS: ${RATE_KAMAS:-1}
+      GAME_SERVER_DEBUG: ${GAME_SERVER_DEBUG:-false}
+      STARLOCO_CONFIG_PATH: /app/config/game.config.properties
+      BOTS_CONFIG_PATH: /app/bot/bots.json
+      SERVER_SETTINGS_PATH: /app/server-settings/server.json
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5555"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: web
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${LEGACY_WEB_PORT:-8081}:80"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    secrets:
+      - starloco_db_password_secret
+    environment:
+      MARIADB_HOST: mariadb
+      LOGIN_HOST: login
+      GAME_HOST: game
+      BOTS_CONFIG_PATH: /var/www/bot/bots.json
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    volumes:
+      - ./web/public:/src/public:ro
+      - ./bot:/var/www/bot
+      - web_runtime:/runtime
+      - ./web/nginx.conf:/etc/nginx/nginx.conf:ro
+
+  dofus-poto:
+    build:
+      context: ../dofus-poto
+      dockerfile: Dockerfile
+    container_name: dofus-poto
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-80}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      BOTS_CONFIG_PATH: /data/bot/bots.json
+      SERVER_CONFIG_PATH: /data/server/server.json
+      ADMIN_USER: ${DOFUS_POTO_USER:-admin}
+      ADMIN_PASSWORD: ${DOFUS_POTO_PASSWORD:-admin}
+      SESSION_SECRET: ${DOFUS_POTO_SESSION_SECRET:-}
+    volumes:
+      - ./bot:/data/bot
+      - ./server-settings:/data/server
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  zaap:
+    build:
+      context: ./zaap
+      dockerfile: Dockerfile
+      args:
+        ZAAP_REPO: ${ZAAP_REPO:-https://github.com/tiboitel/zaap.git}
+        ZAAP_REF: ${ZAAP_REF:-d2ba4204e7aee57d463a3b77fe4f98c7807fc835}
+    container_name: zaap
+    restart: unless-stopped
+    networks:
+      - starloco
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:8000:8000"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    secrets:
+      - starloco_db_password_secret
+    environment:
+      MYSQL_HOST: mariadb
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: starloco_login
+      MYSQL_USER: ${STARLOCO_DB_USER:-starloco}
+      MYSQL_PASSWORD_FILE: /run/secrets/starloco_db_password_secret
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  mariadb_data:
+  redis_data:
+  web_runtime:

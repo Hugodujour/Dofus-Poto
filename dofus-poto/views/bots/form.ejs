@@ -1,0 +1,167 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <div class="breadcrumb-row">
+        <a href="/bots" class="back-link">← Retour aux bots</a>
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/bots" class="form-card" id="bot-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="originalName" value="<%= originalName %>">
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Identité</h3>
+            <p>Nom, classe, sexe et niveau affichés aux joueurs.</p>
+          </div>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="name">Nom du bot *</label>
+              <input id="name" type="text" name="name" maxlength="40" required value="<%= form.name %>" autofocus>
+            </div>
+            <div class="field">
+              <label for="breed">Classe *</label>
+              <select id="breed" name="breed" required>
+                <% for (let i = 1; i <= 12; i++) { %>
+                  <option value="<%= i %>" <%= form.breed === i ? 'selected' : '' %>><%= i %> · <%= helpers.breedLabel(i) %></option>
+                <% } %>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sex">Sexe</label>
+              <select id="sex" name="sex">
+                <option value="1" <%= form.sex === 1 ? 'selected' : '' %>>Masculin</option>
+                <option value="0" <%= form.sex === 0 ? 'selected' : '' %>>Féminin</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="level">Niveau *</label>
+              <input id="level" type="number" name="level" min="1" max="200" required value="<%= form.level %>">
+            </div>
+            <div class="field field-check">
+              <label class="checkbox-label">
+                <input type="checkbox" name="enabled" value="1" <%= form.enabled ? 'checked' : '' %>>
+                <span>Bot actif</span>
+              </label>
+              <small class="hint">Un bot inactif n'est pas chargé par le serveur de jeu.</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Apparence</h3>
+            <p>Couleurs hexadécimales sur 6 caractères, ou <code>-1</code> pour la couleur par défaut.</p>
+          </div>
+          <div class="color-inputs">
+            <% ['color0', 'color1', 'color2'].forEach((name, i) => { %>
+              <div class="field">
+                <label for="<%= name %>">Couleur <%= i + 1 %></label>
+                <div class="color-input-wrap">
+                  <span class="color-swatch" data-color-preview></span>
+                  <input id="<%= name %>" type="text" name="<%= name %>" maxlength="7" data-color-input value="<%= form.colors[i] %>" placeholder="-1">
+                </div>
+              </div>
+            <% }); %>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Déplacement</h3>
+            <p>Un bot statique reste sur une carte. Un bot voyageur suit une route de cartes, éventuellement en convoi vers Astrub.</p>
+          </div>
+
+          <div class="field field-check">
+            <label class="checkbox-label">
+              <input type="checkbox" name="traveler" value="1" id="traveler-check" <%= form.traveler ? 'checked' : '' %>>
+              <span>Bot voyageur</span>
+            </label>
+          </div>
+
+          <div id="static-fields" class="form-grid">
+            <div class="field">
+              <label for="mapId">Carte (mapId) *</label>
+              <input id="mapId" type="number" name="mapId" min="1" value="<%= form.mapId || '' %>">
+              <small class="hint">Identifiant de la carte où le bot apparaît.</small>
+            </div>
+            <div class="field">
+              <label for="cell">Cellule de départ <small>(0 = auto)</small></label>
+              <input id="cell" type="number" name="cell" min="0" value="<%= form.cell %>">
+            </div>
+          </div>
+
+          <div id="traveler-fields">
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="route">Route (identifiants de cartes séparés par des virgules) *</label>
+                <input id="route" type="text" name="route" value="<%= form.route %>" placeholder="10286, 10287, 10288">
+              </div>
+              <div class="field">
+                <label for="start_index">Index de départ</label>
+                <input id="start_index" type="number" name="start_index" min="0" value="<%= form.startIndex %>">
+              </div>
+              <div class="field">
+                <label for="cellTraveler">Cellule de départ <small>(0 = auto)</small></label>
+                <input id="cellTraveler" type="number" name="cellTraveler" min="0" value="<%= form.cell %>">
+              </div>
+            </div>
+            <div class="field field-check">
+              <label class="checkbox-label">
+                <input type="checkbox" name="teleport_back" value="1" id="teleport-back-check" <%= form.teleportBack ? 'checked' : '' %>>
+                <span>Convoi avec retour au départ (teleportBack)</span>
+              </label>
+            </div>
+            <div id="convoy-fields" class="form-grid">
+              <div class="field">
+                <label for="return_cell">Cellule de retour</label>
+                <input id="return_cell" type="number" name="return_cell" min="0" value="<%= form.returnCell %>">
+              </div>
+              <div class="field">
+                <label for="dwell_min">Pause min (ms)</label>
+                <input id="dwell_min" type="number" name="dwell_min" min="0" value="<%= form.dwellMin %>">
+              </div>
+              <div class="field">
+                <label for="dwell_max">Pause max (ms)</label>
+                <input id="dwell_max" type="number" name="dwell_max" min="0" value="<%= form.dwellMax %>">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Phrases &amp; salutations</h3>
+            <p>Une phrase par ligne. Laissez vide pour utiliser les phrases globales définies dans « Phrases &amp; réglages ».</p>
+          </div>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="phrases">Phrases du bot</label>
+              <textarea id="phrases" name="phrases" rows="7" placeholder="Salut tout le monde !&#10;Quelqu'un veut farmer ?"><%= form.phrases %></textarea>
+            </div>
+            <div class="field">
+              <label for="greetings">Salutations du bot <small>(utiliser <code>#name</code>)</small></label>
+              <textarea id="greetings" name="greetings" rows="7" placeholder="Salut #name !&#10;Bienvenue sur Incarnam #name !"><%= form.greetings %></textarea>
+            </div>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/bots">Annuler</a>
+          <button type="submit" class="btn btn-primary"><%= isNew ? 'Créer le bot' : 'Enregistrer les modifications' %></button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,32 @@
+<%- include('partials/head') %>
+<div class="app-shell">
+  <%- include('partials/sidebar') %>
+  <div class="main">
+    <%- include('partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('partials/flash') %>
+    </div>
+    <main class="content">
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <div class="notice notice-info">
+        Modification avancée du fichier <code>bots.json</code>. Le JSON est validé avant écriture et une sauvegarde <code>bots.json.bak</code> est conservée.
+      </div>
+
+      <form method="post" action="/raw" class="form-card">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="field">
+          <label for="raw_json">Configuration complète (JSON)</label>
+          <textarea id="raw_json" name="raw_json" rows="30" class="code-editor" spellcheck="false"><%= rawText %></textarea>
+        </div>
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/">Annuler</a>
+          <button type="submit" class="btn btn-primary">Enregistrer le JSON</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<%- include('partials/footer') %>

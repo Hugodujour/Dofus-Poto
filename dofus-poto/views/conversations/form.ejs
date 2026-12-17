@@ -1,0 +1,77 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <div class="breadcrumb-row">
+        <a href="/conversations" class="back-link">← Retour aux conversations</a>
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/conversations" class="form-card">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="kind" value="<%= form.kind %>">
+        <input type="hidden" name="index" value="<%= form.index %>">
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3><%= form.kind === 'incarnam' ? 'Conversation Incarnam' : 'Conversation locale' %></h3>
+            <p><%= form.kind === 'incarnam' ? 'Diffusée sur le canal global Incarnam (^).' : 'Jouée sur la carte du casting (ou une carte précise).' %></p>
+          </div>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="id">Identifiant * <small>(lettres, chiffres, _ et -)</small></label>
+              <input id="id" type="text" name="id" required pattern="[A-Za-z0-9_-]+" maxlength="80" value="<%= form.id %>" placeholder="ex: discussion-marche">
+            </div>
+            <div class="field">
+              <label for="cooldown">Cooldown (secondes) *</label>
+              <input id="cooldown" type="number" name="cooldown" min="20" required value="<%= form.cooldown %>">
+              <small class="hint">Délai minimum avant de rejouer la scène (20 s minimum).</small>
+            </div>
+            <% if (form.kind === 'local') { %>
+              <div class="field">
+                <label for="mapId">Carte <small>(0 = carte du casting)</small></label>
+                <input id="mapId" type="number" name="mapId" min="0" value="<%= form.mapId %>">
+              </div>
+            <% } %>
+            <div class="field field-check">
+              <label class="checkbox-label">
+                <input type="checkbox" name="enabled" value="1" <%= helpers.truthy(form.enabled) ? 'checked' : '' %>>
+                <span>Conversation active</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Casting &amp; répliques</h3>
+            <p>Les noms du casting doivent correspondre à des bots existants.</p>
+          </div>
+          <div class="field">
+            <label for="cast">Casting (noms des bots séparés par des virgules) *</label>
+            <input id="cast" type="text" name="cast" required value="<%= form.cast %>" placeholder="Toto, Picsou, Chouquette">
+          </div>
+          <div class="field">
+            <label for="lines_text">Répliques * <small>(une par ligne, format <code>Personnage | délai_ms | texte</code>)</small></label>
+            <textarea id="lines_text" name="lines_text" rows="12" required placeholder="Toto|0|Les amis, j'ai une histoire incroyable à vous raconter !&#10;Picsou|2600|Encore une histoire de Bouftou Royal ?&#10;Toto|2600|Exactement !"><%= form.linesText %></textarea>
+            <small class="hint">Le délai est optionnel (2400 ms par défaut). Le premier personnage parle généralement à 0 ms.</small>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/conversations">Annuler</a>
+          <button type="submit" class="btn btn-primary"><%= isNew ? 'Créer la conversation' : 'Enregistrer les modifications' %></button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

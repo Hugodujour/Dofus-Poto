@@ -1,0 +1,37 @@
+{
+  "rates": {
+    "xp": 5,
+    "drop": 5,
+    "prospectThreshold": 0,
+    "kamas": 5,
+    "job": 5,
+    "fm": 5,
+    "honor": 5
+  },
+  "character": {
+    "startLevel": 1,
+    "startKamas": 0,
+    "startMessage": "Welcome to StarLoco !",
+    "startMap": -1,
+    "startCell": -1
+  },
+  "gameplay": {
+    "limitByIp": 8,
+    "timeByTurn": 30,
+    "maxPets": false,
+    "allZaap": false,
+    "allEmotes": false,
+    "allowMulePvp": false,
+    "subscription": false,
+    "resetLimit": true,
+    "autoReboot": false
+  },
+  "modes": {
+    "christmas": false,
+    "halloween": false,
+    "heroic": false,
+    "event": false,
+    "timeBetweenEvent": 60
+  },
+  "updatedAt": 1797540202290
+}

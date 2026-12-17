@@ -1,0 +1,95 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <% [
+        { key: 'local', list: local, title: 'Conversations locales', subtitle: 'Scènes jouées sur le chat de carte, entre bots présents sur la même carte.', button: 'Nouvelle conversation locale' },
+        { key: 'incarnam', list: incarnam, title: 'Conversations Incarnam', subtitle: 'Scènes diffusées sur le canal global Incarnam (^), quel que soit l\'endroit où se trouvent les bots.', button: 'Nouvelle conversation Incarnam' }
+      ].forEach((group) => { %>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3><%= group.title %> <span class="count-pill"><%= group.list.length %></span></h3>
+              <p><%= group.subtitle %></p>
+            </div>
+            <a class="btn btn-primary btn-sm" href="/conversations/new?kind=<%= group.key %>">+ <%= group.button %></a>
+          </div>
+          <% if (group.list.length) { %>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>État</th>
+                    <th>Casting</th>
+                    <th>Carte</th>
+                    <th>Répliques</th>
+                    <th>Cooldown</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% group.list.forEach((conv, index) => { %>
+                    <% const enabled = helpers.isConversationEnabled(conv); %>
+                    <tr>
+                      <td><strong><%= conv.id %></strong></td>
+                      <td>
+                        <% if (enabled) { %>
+                          <span class="badge badge-ok">Active</span>
+                        <% } else { %>
+                          <span class="badge badge-muted">Inactive</span>
+                        <% } %>
+                      </td>
+                      <td>
+                        <div class="chip-list">
+                          <% (Array.isArray(conv.cast) ? conv.cast : []).forEach((member) => { %>
+                            <span class="chip"><%= member %></span>
+                          <% }); %>
+                        </div>
+                      </td>
+                      <td>
+                        <% if (group.key === 'incarnam') { %>
+                          <span class="badge badge-type">Canal global</span>
+                        <% } else if (conv.mapId) { %>
+                          <span class="mono">#<%= conv.mapId %></span>
+                        <% } else { %>
+                          <span class="muted">Carte du casting</span>
+                        <% } %>
+                      </td>
+                      <td><%= Array.isArray(conv.lines) ? conv.lines.length : 0 %></td>
+                      <td><%= conv.cooldownSeconds || 120 %> s</td>
+                      <td>
+                        <div class="row-actions">
+                          <a class="btn btn-sm btn-outline" href="/conversations/<%= group.key %>/<%= index %>/edit">Modifier</a>
+                          <form method="post" action="/conversations/<%= group.key %>/<%= index %>/toggle">
+                            <input type="hidden" name="_csrf" value="<%= csrf %>">
+                            <button type="submit" class="btn btn-sm btn-<%= enabled ? 'warn' : 'ok' %>"><%= enabled ? 'Désactiver' : 'Activer' %></button>
+                          </form>
+                          <form method="post" action="/conversations/<%= group.key %>/<%= index %>/delete" data-confirm="Supprimer la conversation « <%= conv.id %> » ?">
+                            <input type="hidden" name="_csrf" value="<%= csrf %>">
+                            <button type="submit" class="btn btn-sm btn-danger">Supprimer</button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } else { %>
+            <div class="empty-state">
+              <strong>Aucune conversation</strong>
+              <p>Créez une scène pour donner vie aux bots.</p>
+            </div>
+          <% } %>
+        </section>
+      <% }); %>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

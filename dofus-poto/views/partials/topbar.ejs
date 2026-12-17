@@ -1,0 +1,20 @@
+<header class="topbar">
+  <div>
+    <p class="eyebrow">Administration Dofus-poto</p>
+    <h1><%= title %></h1>
+  </div>
+  <div class="topbar-actions">
+    <form method="post" action="/reload">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="returnTo" value="<%= currentUrl %>">
+      <button type="submit" class="btn btn-outline btn-sm" title="Force le serveur de jeu à relire bots.json">
+        Recharger le jeu
+      </button>
+    </form>
+  </div>
+</header>
+<% if (isDefaultPassword) { %>
+  <div class="notice notice-warn">
+    Le mot de passe par défaut (<code>admin</code>) est actif. Définissez <code>DOFUS_POTO_PASSWORD</code> dans l'environnement de l'application.
+  </div>
+<% } %>

@@ -1,0 +1,58 @@
+<%- include('partials/head') %>
+<div class="app-shell">
+  <%- include('partials/sidebar') %>
+  <div class="main">
+    <%- include('partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('partials/flash') %>
+    </div>
+    <main class="content">
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/settings" class="form-card">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Salutations</h3>
+            <p>Message envoyé par un bot quand un joueur arrive sur sa carte.</p>
+          </div>
+          <div class="field narrow">
+            <label for="greetingCooldownMinutes">Délai anti-répétition (minutes)</label>
+            <input id="greetingCooldownMinutes" type="number" name="greetingCooldownMinutes" min="0" max="1440" required value="<%= form.greetingCooldownMinutes %>">
+            <small class="hint">Un même joueur ne sera pas salué à nouveau avant ce délai.</small>
+          </div>
+          <div class="field">
+            <label for="greetings">Salutations globales <small>(une par ligne, <code>#name</code> = nom du joueur)</small></label>
+            <textarea id="greetings" name="greetings" rows="8"><%= form.greetings %></textarea>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Phrases des bots</h3>
+            <p>Utilisées par les bots qui n'ont pas de phrases personnalisées.</p>
+          </div>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="phrases">Phrases globales <small>(chat de carte)</small></label>
+              <textarea id="phrases" name="phrases" rows="12"><%= form.phrases %></textarea>
+            </div>
+            <div class="field">
+              <label for="incarnamMessages">Messages canal Incarnam <small>(canal ^)</small></label>
+              <textarea id="incarnamMessages" name="incarnamMessages" rows="12"><%= form.incarnamMessages %></textarea>
+            </div>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/">Annuler</a>
+          <button type="submit" class="btn btn-primary">Enregistrer les réglages</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<%- include('partials/footer') %>
