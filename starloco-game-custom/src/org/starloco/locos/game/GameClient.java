@@ -3785,6 +3785,34 @@ public class GameClient {
     private void parseFightPacket(String packet) {
         try {
             switch (packet.charAt(1)) {
+                case 'E'://Echange de position en placement (fE<fighterId> ou fE<cell>)
+                case 'e':
+                    if (this.player.getFight() == null)
+                        return;
+                    String swapArg = packet.substring(2).trim();
+                    if (swapArg.contains(";")) swapArg = swapArg.substring(0, swapArg.indexOf(';')).trim();
+                    if (swapArg.contains("|")) swapArg = swapArg.substring(0, swapArg.indexOf('|')).trim();
+                    int swapId = -1;
+                    try {
+                        swapId = Integer.parseInt(swapArg);
+                    } catch (NumberFormatException ex) {
+                        String digits = swapArg.replaceAll("[^0-9]", "");
+                        if (!digits.isEmpty()) {
+                            try {
+                                swapId = Integer.parseInt(digits);
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                        if (swapId <= 0 && swapArg.matches("[0-9a-zA-Z]+")) {
+                            try {
+                                swapId = Integer.parseInt(swapArg, 36);
+                            } catch (NumberFormatException ignored) {
+                            }
+                        }
+                    }
+                    if (swapId > 0)
+                        this.player.getFight().exchangePlaceWithFighter(this.player, swapId);
+                    break;
                 case 'D'://D?tails d'un combat (liste des combats)
                     int key = -1;
                     try {

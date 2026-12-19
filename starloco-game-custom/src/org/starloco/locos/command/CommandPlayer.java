@@ -1,6 +1,8 @@
 package org.starloco.locos.command;
 
 import org.starloco.locos.auction.AuctionManager;
+import org.starloco.locos.bot.BotManager;
+import org.starloco.locos.bot.CompanionSettings;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.client.other.Party;
 import org.starloco.locos.common.SocketManager;
@@ -96,6 +98,8 @@ public class CommandPlayer {
                 });
 
                 return true;
+            } else if(command(msg, "compagnon")) {
+                return commandCompagnon(player, msg);
             } else if(command(msg, "event")) {
                 return player.cantTP() || EventManager.getInstance().subscribe(player) == 1;
             } else if(command(msg, "auction")) {
@@ -108,7 +112,96 @@ public class CommandPlayer {
                 return true;
             }
         }
+        if (msg.charAt(0) == '/' && command(msg, "compagnon")) {
+            return commandCompagnon(player, msg);
+        }
+        String lowerMsg = msg.toLowerCase();
+        if (lowerMsg.equals("compagnon") || lowerMsg.startsWith("compagnon ")) {
+            return commandCompagnon(player, msg);
+        }
         return false;
+    }
+
+    private static boolean commandCompagnon(Player player, String msg) {
+        String lowerMsg = msg.toLowerCase();
+        String rest;
+        if (lowerMsg.startsWith("compagnon")) {
+            rest = msg.length() > 9 ? msg.substring(9).trim() : "";
+        } else {
+            rest = msg.length() > 10 ? msg.substring(10).trim() : "";
+        }
+        String lower = rest.toLowerCase();
+        if (lower.equals("stop") || lower.equals("off") || lower.equals("renvoyer")
+                || lower.equals("partir") || lower.equals("dismiss") || lower.equals("desactiver")) {
+            if (BotManager.getInstance().dismissCompanion(player)) {
+                player.sendMessage("Ton compagnon est renvoyé.");
+            } else {
+                player.sendMessage("Tu n'as pas de compagnon actif.");
+            }
+            return true;
+        }
+        if (lower.equals("help") || lower.equals("aide") || lower.equals("?")) {
+            player.sendMessage("Commande compagnon : /compagnon (ou .compagnon) pour invoquer un Eniripsa à ton niveau, /compagnon stop pour le renvoyer, /compagnon echange pour échanger vos places en placement.");
+            return true;
+        }
+        if (lower.equals("echange") || lower.equals("échanger") || lower.equals("swap")) {
+            if (player.getFight() == null || player.getFight().getState() != Constant.FIGHT_STATE_PLACE) {
+                player.sendMessage("L'échange de place avec le compagnon n'est possible qu'en phase de placement.");
+                return true;
+            }
+            if (player.getFight().swapWithCompanion(player)) {
+                player.sendMessage("Positions échangées avec le compagnon.");
+            } else {
+                player.sendMessage("Impossible d'échanger ta place avec le compagnon.");
+            }
+            return true;
+        }
+        if (player.isDead() == 1 || player.getFight() != null || player.isInPrison()) {
+            player.sendMessage("Impossible d'utiliser le compagnon maintenant.");
+            return true;
+        }
+        if (!CompanionSettings.isEnabled()) {
+            player.sendMessage("Le compagnon est désactivé sur ce serveur.");
+            return true;
+        }
+        if (BotManager.getInstance().hasCompanion(player)) {
+            player.sendMessage("Tu as déjà un compagnon actif (utilise /compagnon stop pour le renvoyer).");
+            return true;
+        }
+        if (BotManager.getInstance().getCompanionCount() >= CompanionSettings.getMaxActive()) {
+            player.sendMessage("Le nombre maximum de compagnons actifs est atteint.");
+            return true;
+        }
+        int classe = Constant.CLASS_ENIRIPSA;
+        if (!rest.isEmpty() && !lower.equals("eniripsa") && !lower.equals("eni") && !lower.equals("7")) {
+            if (lower.equals("1") || lower.equals("feca") || lower.equals("2") || lower.equals("osamodas")
+                    || lower.equals("3") || lower.equals("enutrof") || lower.equals("4") || lower.equals("sram")
+                    || lower.equals("5") || lower.equals("xelor") || lower.equals("6") || lower.equals("ecaflip")
+                    || lower.equals("8") || lower.equals("iop") || lower.equals("9") || lower.equals("cra")
+                    || lower.equals("10") || lower.equals("sadida") || lower.equals("11") || lower.equals("sacrieur")
+                    || lower.equals("12") || lower.equals("pandawa")) {
+                player.sendMessage("Cette classe de compagnon n'est pas encore disponible (seul l'Eniripsa est implémenté).");
+                return true;
+            }
+            player.sendMessage("Classe de compagnon inconnue. Utilisation : /compagnon [stop]");
+            return true;
+        }
+        if (!CompanionSettings.isClassAllowed(classe)) {
+            player.sendMessage("La classe Eniripsa n'est pas autorisée pour les compagnons sur ce serveur.");
+            return true;
+        }
+        int result = BotManager.getInstance().summonCompanion(player, classe);
+        if (result > 0) {
+            player.sendMessage("Un compagnon Eniripsa de niveau " + BotManager.getInstance().computeCompanionLevel(player)
+                    + " apparaît à tes côtés ! (/compagnon stop pour le renvoyer)");
+        } else if (result == -1) {
+            player.sendMessage("Tu as déjà un compagnon actif.");
+        } else if (result == -2) {
+            player.sendMessage("Le nombre maximum de compagnons actifs est atteint.");
+        } else {
+            player.sendMessage("Impossible d'invoquer le compagnon ici.");
+        }
+        return true;
     }
 
     private static boolean commandPass(Player player, String msg) {

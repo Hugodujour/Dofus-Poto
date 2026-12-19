@@ -10,7 +10,9 @@ import org.starloco.locos.common.PathFinding;
 import org.starloco.locos.common.SocketManager;
 import org.starloco.locos.entity.map.InteractiveObjectTemplate;
 import org.starloco.locos.entity.monster.MonsterGroup;
+import org.starloco.locos.fight.CompanionFighter;
 import org.starloco.locos.fight.Fight;
+import org.starloco.locos.fight.Fighter;
 import org.starloco.locos.game.world.World;
 import org.starloco.locos.hdv.HdvShop;
 import org.starloco.locos.kernel.Config;
@@ -83,9 +85,13 @@ public final class BotManager {
     private static final long WHEAT_RESPAWN_MIN_MS = 6000L;
     private static final long WHEAT_RESPAWN_MAX_MS = 10000L;
 
+    private static final int COMPANION_ID_BASE = 900000;
+
     private final List<Bot> bots = new CopyOnWriteArrayList<>();
     private final Map<String, Bot> botsByName = new ConcurrentHashMap<>();
     private final Map<Integer, Bot> botsById = new ConcurrentHashMap<>();
+    /** Compagnons / mercenaires actifs : id du joueur -> bot. */
+    private final Map<Integer, Bot> companionsByOwner = new ConcurrentHashMap<>();
     private final Map<Integer, List<Integer>> walkableCache = new ConcurrentHashMap<>();
     private final Map<Integer, Set<Integer>> walkableSetCache = new ConcurrentHashMap<>();
     private final Map<Integer, List<Integer>> hotspotCache = new ConcurrentHashMap<>();
@@ -1571,6 +1577,376 @@ public final class BotManager {
     }
 
     // ------------------------------------------------------------------
+    // Compagnon / mercenaire PNJ (/compagnon)
+    // ------------------------------------------------------------------
+
+    /** Nombre de compagnons actuellement actifs (tous joueurs confondus). */
+    public int getCompanionCount() {
+        return companionsByOwner.size();
+    }
+
+    /** Indique si le joueur a deja un compagnon actif. */
+    public boolean hasCompanion(Player player) {
+        return player != null && companionsByOwner.containsKey(player.getId());
+    }
+
+    /** Niveau effectif du compagnon (meme niveau que le joueur + decalage configure). */
+    public int computeCompanionLevel(Player player) {
+        if (player == null) {
+            return 1;
+        }
+        int lvl = player.getLevel() + CompanionSettings.getLevelOffset();
+        return Math.max(1, Math.min(200, lvl));
+    }
+
+    /**
+     * Invoque le compagnon du joueur a cote de lui sur sa carte.
+     *
+     * @return l'id de l'acteur cree, ou un code negatif (-1 deja actif, -2 limite serveur, -3 carte/case invalide)
+     */
+    public int summonCompanion(Player player, int classe) {
+        if (player == null || !player.isOnline() || player.getCurMap() == null) {
+            return -3;
+        }
+        if (companionsByOwner.containsKey(player.getId())) {
+            return -1;
+        }
+        if (companionsByOwner.size() >= CompanionSettings.getMaxActive()) {
+            return -2;
+        }
+        GameMap map = player.getCurMap();
+        int cell = pickCompanionCell(map, player);
+        if (cell <= 0) {
+            return -3;
+        }
+        Bot bot = new Bot();
+        int candidateId = COMPANION_ID_BASE + player.getId();
+        final int checkedId = candidateId;
+        if (botsById.containsKey(candidateId) || companionsByOwner.values().stream().anyMatch(c -> c.id == checkedId)) {
+            candidateId = COMPANION_ID_BASE + 100000 + player.getId();
+        }
+        int id = candidateId;
+        bot.id = id;
+        bot.companion = true;
+        bot.ownerPlayerId = player.getId();
+        bot.companionClass = classe;
+        bot.breed = clamp(classe, 1, 12);
+        bot.name = companionName(player);
+        bot.sex = player.getSexe();
+        bot.companionLevel = computeCompanionLevel(player);
+        bot.level = bot.companionLevel;
+        bot.weaponAppearance = CompanionFighter.weaponAppearanceFor(bot.breed, bot.companionLevel);
+        int[] colors = player.getColors();
+        for (int i = 0; i < 3; i++) {
+            int color = colors != null && colors.length > i ? colors[i] : -1;
+            bot.colors[i] = color == -1 ? "-1" : Integer.toHexString(color);
+        }
+        bot.map = map;
+        bot.mapId = map.getId();
+        bot.cell = cell;
+        bot.orientation = random.nextInt(8);
+        bot.hidden = false;
+        bot.silent = true;
+        bot.aiEnabled = false;
+        bot.nextActionAt = System.currentTimeMillis() + 500L;
+        companionsByOwner.put(player.getId(), bot);
+
+        String add = "GM|+" + gmPacket(bot);
+        for (Player p : map.getPlayers()) {
+            if (p != null) {
+                p.send(add);
+            }
+        }
+        Main.logger.info(String.format("[Compagnon] %s invoque %s (niveau %d, classe %d) sur la carte %d",
+                player.getName(), bot.name, bot.companionLevel, bot.companionClass, map.getId()));
+        return bot.id;
+    }
+
+    /** Renvoie le compagnon du joueur (le retire de la carte). */
+    public boolean dismissCompanion(Player player) {
+        if (player == null) {
+            return false;
+        }
+        Bot b = companionsByOwner.remove(player.getId());
+        if (b == null) {
+            return false;
+        }
+        hideCompanionActor(b);
+        return true;
+    }
+
+    private void dismissCompanionById(Bot b) {
+        if (b == null) {
+            return;
+        }
+        companionsByOwner.remove(b.ownerPlayerId, b);
+        hideCompanionActor(b);
+    }
+
+    private void dismissAllCompanions() {
+        for (Bot b : new ArrayList<>(companionsByOwner.values())) {
+            dismissCompanionById(b);
+        }
+    }
+
+    private static String companionName(Player player) {
+        String name = "Eni " + (player != null && player.getName() != null ? player.getName() : "Joueur");
+        return name.length() > 24 ? name.substring(0, 24) : name;
+    }
+
+    private void hideCompanionActor(Bot b) {
+        if (b == null || b.hidden) {
+            return;
+        }
+        GameMap map = b.map;
+        if (map != null) {
+            String remove = "GM|-" + b.id;
+            for (Player p : map.getPlayers()) {
+                if (p != null) {
+                    p.send(remove);
+                }
+            }
+        }
+        b.hidden = true;
+    }
+
+    private void showCompanionNearOwner(Bot b, GameMap map, Player owner) {
+        if (b == null || map == null) {
+            return;
+        }
+        int cell = pickCompanionCell(map, owner);
+        if (cell <= 0 && owner != null && owner.getCurCell() != null) {
+            cell = owner.getCurCell().getId();
+        }
+        if (cell <= 0) {
+            return;
+        }
+        b.map = map;
+        b.mapId = map.getId();
+        b.cell = cell;
+        b.orientation = random.nextInt(8);
+        b.hidden = false;
+        b.nextActionAt = System.currentTimeMillis() + 400L;
+        String add = "GM|+" + gmPacket(b);
+        for (Player p : map.getPlayers()) {
+            if (p != null) {
+                p.send(add);
+            }
+        }
+    }
+
+    private int pickCompanionCell(GameMap map, Player owner) {
+        if (map == null || owner == null || owner.getCurCell() == null) {
+            return 0;
+        }
+        Set<Integer> walkable = getWalkableSet(map);
+        int ownerCell = owner.getCurCell().getId();
+        char[] dirs = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'};
+        List<Integer> candidates = new ArrayList<>();
+        for (char dir : dirs) {
+            int candidate = PathFinding.GetCaseIDFromDirection(ownerCell, dir, map, false);
+            if (candidate <= 0 || !walkable.contains(candidate)) {
+                continue;
+            }
+            GameCase gc = map.getCase(candidate);
+            if (gc != null && gc.getPlayers().isEmpty() && gc.getFighters().isEmpty()) {
+                candidates.add(candidate);
+            }
+        }
+        if (!candidates.isEmpty()) {
+            return candidates.get(random.nextInt(candidates.size()));
+        }
+        List<Integer> cells = getWalkableCells(map);
+        if (!cells.isEmpty()) {
+            return pickSpawnCell(map, cells);
+        }
+        return ownerCell;
+    }
+
+    /**
+     * Ajoute le compagnon des joueurs presents dans un combat PvM/Dopeul au
+     * meme camp que son proprietaire.
+     */
+    public void attachCompanionToFight(Fight fight) {
+        attachCompanionToFight(fight, true);
+    }
+
+    /**
+     * @param broadcastJoin true pour envoyer le paquet GM|+ du compagnon aux
+     *                      joueurs du combat (ajout en cours de placement apres
+     *                      l'envoi initial des GM, ou a la fin du placement) ;
+     *                      false quand l'appelant diffuse deja tous les GM.
+     */
+    public void attachCompanionToFight(Fight fight, boolean broadcastJoin) {
+        if (fight == null || !CompanionSettings.isEnabled() || companionsByOwner.isEmpty()) {
+            return;
+        }
+        int type = fight.getType();
+        if (type != Constant.FIGHT_TYPE_PVM && type != Constant.FIGHT_TYPE_DOPEUL) {
+            return;
+        }
+        for (int team = 0; team <= 1; team++) {
+            Map<Integer, Fighter> teamMap = team == 0 ? fight.getTeam0() : fight.getTeam1();
+            if (teamMap == null || teamMap.isEmpty()) {
+                continue;
+            }
+            for (Fighter ownerFighter : new ArrayList<>(teamMap.values())) {
+                if (ownerFighter == null) {
+                    continue;
+                }
+                Player player = ownerFighter.getPlayer();
+                if (player == null) {
+                    continue;
+                }
+                Bot b = companionsByOwner.get(player.getId());
+                if (b == null || !CompanionSettings.isClassSupported(b.companionClass)) {
+                    continue;
+                }
+                if (fight.getTeam0().containsKey(b.id) || fight.getTeam1().containsKey(b.id)) {
+                    continue;
+                }
+                int lvl = computeCompanionLevel(player);
+                b.companionLevel = lvl;
+                b.level = lvl;
+                GameCase cell = fight.findFreeCellForCompanion(ownerFighter);
+                if (cell == null) {
+                    continue;
+                }
+                hideCompanionActor(b);
+                CompanionFighter companionFighter = new CompanionFighter(b.id, fight, player, b.companionClass, lvl);
+                companionFighter.setInvocator(ownerFighter);
+                companionFighter.setTeam(team);
+                companionFighter.setCell(cell);
+                cell.addFighter(companionFighter);
+                companionFighter.fullPdv();
+                fight.addFighterInTeam(companionFighter, team);
+                if (fight.getMapOld() != null) {
+                    int teamId = team == 0 && fight.getInit0() != null ? fight.getInit0().getId()
+                            : (fight.getInit1() != null ? fight.getInit1().getId() : companionFighter.getId());
+                    SocketManager.GAME_SEND_ADD_IN_TEAM_PACKET_TO_MAP(fight.getMapOld(), teamId, companionFighter);
+                }
+                if (broadcastJoin) {
+                    SocketManager.GAME_SEND_FIGHT_PLAYER_JOIN(fight, 7, companionFighter);
+                }
+                Main.logger.info(String.format("[Compagnon] %s rejoint le combat de %s (niveau %d, classe %d)",
+                        b.name, player.getName(), lvl, b.companionClass));
+            }
+        }
+    }
+
+    /** Synchronise la presence du compagnon quand son proprietaire change de carte. */
+    private void syncCompanionOnMapEntry(Player player) {
+        if (player == null || player.getCurMap() == null) {
+            return;
+        }
+        Bot b = companionsByOwner.get(player.getId());
+        if (b == null) {
+            return;
+        }
+        GameMap map = player.getCurMap();
+        if (player.getFight() != null) {
+            hideCompanionActor(b);
+            b.map = map;
+            b.mapId = map.getId();
+            return;
+        }
+        if (b.hidden || b.map == null || b.map.getId() != map.getId()) {
+            if (!b.hidden) {
+                hideCompanionActor(b);
+            }
+            b.companionLevel = computeCompanionLevel(player);
+            b.level = b.companionLevel;
+            b.weaponAppearance = CompanionFighter.weaponAppearanceFor(b.breed, b.companionLevel);
+            showCompanionNearOwner(b, map, player);
+        }
+    }
+
+    private void tickCompanion(Bot b, long now) {
+        Player owner = World.world.getPlayer(b.ownerPlayerId);
+        if (owner == null || !owner.isOnline() || owner.getCurMap() == null || owner.getCurCell() == null) {
+            dismissCompanionById(b);
+            return;
+        }
+        GameMap ownerMap = owner.getCurMap();
+        if (owner.getFight() != null) {
+            if (!b.hidden) {
+                hideCompanionActor(b);
+            }
+            b.map = ownerMap;
+            b.mapId = ownerMap.getId();
+            return;
+        }
+        if (b.hidden || b.map == null || b.map.getId() != ownerMap.getId()) {
+            if (!b.hidden) {
+                hideCompanionActor(b);
+            }
+            b.companionLevel = computeCompanionLevel(owner);
+            b.level = b.companionLevel;
+            b.weaponAppearance = CompanionFighter.weaponAppearanceFor(b.breed, b.companionLevel);
+            showCompanionNearOwner(b, ownerMap, owner);
+            return;
+        }
+        GameMap map = ownerMap;
+        int targetLevel = computeCompanionLevel(owner);
+        if (targetLevel != b.companionLevel) {
+            b.companionLevel = targetLevel;
+            b.level = targetLevel;
+            b.weaponAppearance = CompanionFighter.weaponAppearanceFor(b.breed, b.companionLevel);
+            String remove = "GM|-" + b.id;
+            String add = "GM|+" + gmPacket(b);
+            for (Player p : map.getPlayers()) {
+                if (p != null) {
+                    p.send(remove);
+                    p.send(add);
+                }
+            }
+        }
+        if (now < b.nextActionAt) {
+            return;
+        }
+        int ownerCell = owner.getCurCell().getId();
+        if (ownerCell <= 0 || b.cell <= 0) {
+            b.nextActionAt = now + 800L;
+            return;
+        }
+        int distance = PathFinding.getDistanceBetween(map, b.cell, ownerCell);
+        if (distance <= 1) {
+            int dir = orientationFromTo(b.cell, ownerCell, map.getW());
+            if (dir >= 0 && dir != b.orientation) {
+                b.orientation = dir;
+                sendToMap(map, "eD" + b.id + "|" + dir);
+            }
+            b.nextActionAt = now + 700L;
+            return;
+        }
+        Set<Integer> walkable = getWalkableSet(map);
+        char[] dirs = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'};
+        ComputedPath bestPath = null;
+        int bestCell = 0;
+        for (char dir : dirs) {
+            int candidate = PathFinding.GetCaseIDFromDirection(ownerCell, dir, map, false);
+            if (candidate <= 0 || candidate == b.cell || !walkable.contains(candidate)) {
+                continue;
+            }
+            ComputedPath path = tryPath(b, map, candidate);
+            if (path != null && (bestPath == null || path.steps < bestPath.steps)) {
+                bestPath = path;
+                bestCell = candidate;
+                if (path.steps <= 2) {
+                    break;
+                }
+            }
+        }
+        if (bestPath != null) {
+            sendMove(b, map, bestPath);
+            b.cell = bestCell;
+            b.nextActionAt = now + moveDuration(bestPath) + 180L;
+            return;
+        }
+        b.nextActionAt = now + 900L;
+    }
+
+    // ------------------------------------------------------------------
     // Arrivee d'un joueur sur une carte
     // ------------------------------------------------------------------
 
@@ -1584,14 +1960,12 @@ public final class BotManager {
                 return;
             }
             int mapId = player.getCurMap().getId();
+            syncCompanionOnMapEntry(player);
             List<Bot> onMap = new ArrayList<>();
             for (Bot b : bots) {
                 if (b.map != null && b.map.getId() == mapId && !b.hidden && b.mobFight == null) {
                     onMap.add(b);
                 }
-            }
-            if (onMap.isEmpty()) {
-                return;
             }
             for (Bot b : onMap) {
                 if (b.merchant) {
@@ -1599,7 +1973,17 @@ public final class BotManager {
                 }
                 player.send("GM|+" + gmPacket(b));
             }
-            maybeGreet(player, onMap);
+            for (Bot companion : companionsByOwner.values()) {
+                if (companion.ownerPlayerId == player.getId()) {
+                    continue;
+                }
+                if (companion.map != null && companion.map.getId() == mapId && !companion.hidden) {
+                    player.send("GM|+" + gmPacket(companion));
+                }
+            }
+            if (!onMap.isEmpty()) {
+                maybeGreet(player, onMap);
+            }
         }
     }
 
@@ -1655,6 +2039,24 @@ public final class BotManager {
             checkConfigReload(now);
         } catch (Exception e) {
             Main.logger.error("[Bots] erreur rechargement configuration", e);
+        }
+        try {
+            if (!CompanionSettings.isEnabled()) {
+                if (!companionsByOwner.isEmpty()) {
+                    dismissAllCompanions();
+                }
+            } else if (!companionsByOwner.isEmpty()) {
+                for (Bot companion : new ArrayList<>(companionsByOwner.values())) {
+                    try {
+                        tickCompanion(companion, now);
+                    } catch (Exception e) {
+                        Main.logger.warn("[Compagnon] Erreur compagnon " + companion.name, e);
+                        companion.nextActionAt = now + 2000L;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Main.logger.error("[Compagnon] erreur boucle compagnon", e);
         }
         Map<Integer, Boolean> inhabitedCache = new HashMap<>();
 
@@ -3011,6 +3413,11 @@ public final class BotManager {
         int followPlayerId;
         long followUntil;
         long nextFollowMoveAt;
+        // compagnon / mercenaire PNJ (/compagnon)
+        boolean companion;
+        int ownerPlayerId;
+        int companionClass;
+        int companionLevel;
     }
 
     private static final class MerchantItem {

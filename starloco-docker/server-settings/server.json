@@ -19,7 +19,7 @@
     "limitByIp": 8,
     "timeByTurn": 30,
     "maxPets": false,
-    "allZaap": false,
+    "allZaap": true,
     "allEmotes": false,
     "allowMulePvp": false,
     "subscription": false,
@@ -51,5 +51,11 @@
     "temperature": 0.8,
     "extraPrompt": ""
   },
-  "updatedAt": 1797550927684
+  "companion": {
+    "companionEnabled": true,
+    "companionMaxActive": 100,
+    "companionLevelOffset": 0,
+    "companionAllowedClasses": "7"
+  },
+  "updatedAt": 1797721301397
 }

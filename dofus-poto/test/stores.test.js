@@ -84,6 +84,10 @@ test('ServerSettings formate, valide et sauvegarde les reglages', async () => {
     followUpMinutes: '3',
     temperature: '0.8',
     extraPrompt: '',
+    companionEnabled: '1',
+    companionMaxActive: '50',
+    companionLevelOffset: '0',
+    companionAllowedClasses: '7',
   };
   const form = serverSettings.settingsFromBody(flatBody);
   assert.equal(form.rates.xp, 10);
@@ -100,8 +104,14 @@ test('ServerSettings formate, valide et sauvegarde les reglages', async () => {
   assert.equal(form.botChat.replyDelayMinMs, 3000);
   assert.equal(form.botChat.replyDelayMaxMs, 4000);
   assert.equal(form.botChat.temperature, 0.8);
+  assert.equal(form.companion.companionEnabled, true);
+  assert.equal(form.companion.companionMaxActive, 50);
+  assert.equal(form.companion.companionLevelOffset, 0);
+  assert.equal(form.companion.companionAllowedClasses, '7');
 
   assert.throws(() => serverSettings.settingsFromBody({ ...flatBody, xp: '-1' }), /compris entre/i);
+  assert.throws(() => serverSettings.settingsFromBody({ ...flatBody, companionMaxActive: '0' }), /compris entre/i);
+  assert.throws(() => serverSettings.settingsFromBody({ ...flatBody, companionLevelOffset: '999' }), /compris entre/i);
   assert.throws(() => serverSettings.settingsFromBody({ ...flatBody, xp: 'abc' }), /nombre/i);
   assert.throws(() => serverSettings.settingsFromBody({ ...flatBody, temperature: '5' }), /compris entre/i);
   assert.throws(() => serverSettings.settingsFromBody({ ...flatBody, replyDelayMinMs: '500' }), /compris entre/i);
@@ -110,6 +120,10 @@ test('ServerSettings formate, valide et sauvegarde les reglages', async () => {
   assert.equal(serverSettings.defaults().botChat.replyDelayMinMs, 3000);
   assert.equal(serverSettings.defaults().botChat.replyDelayMaxMs, 4000);
   assert.equal(serverSettings.defaults().botChat.gpuLayers, 0);
+  assert.equal(serverSettings.defaults().companion.companionEnabled, true);
+  assert.equal(serverSettings.defaults().companion.companionMaxActive, 100);
+  assert.equal(serverSettings.defaults().companion.companionLevelOffset, 0);
+  assert.equal(serverSettings.defaults().companion.companionAllowedClasses, '7');
 
   const dir = tempDir();
   const file = path.join(dir, 'server.json');

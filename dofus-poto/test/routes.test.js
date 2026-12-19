@@ -154,6 +154,7 @@ test('parcours HTTP : login, pages et enregistrement serveur', async () => {
     assert.equal(r.res.status, 200);
     assert.match(r.text, /Agent conversationnel des bots/);
     assert.match(r.text, /Rates &amp; économie/);
+    assert.match(r.text, /Compagnon \/ mercenaire/);
     const serverCsrf = extractCsrf(r.text);
 
     const serverBody = new URLSearchParams({
@@ -196,6 +197,10 @@ test('parcours HTTP : login, pages et enregistrement serveur', async () => {
       followUpMinutes: '3',
       temperature: '0.8',
       extraPrompt: '',
+      companionEnabled: '1',
+      companionMaxActive: '100',
+      companionLevelOffset: '0',
+      companionAllowedClasses: '7',
     });
     r = await request('/server', {
       method: 'POST',
@@ -208,6 +213,9 @@ test('parcours HTTP : login, pages et enregistrement serveur', async () => {
     assert.equal(savedServer.rates.drop, 3);
     assert.equal(savedServer.gameplay.maxPets, false);
     assert.equal(savedServer.gameplay.resetLimit, true);
+    assert.equal(savedServer.companion.companionEnabled, true);
+    assert.equal(savedServer.companion.companionMaxActive, 100);
+    assert.equal(savedServer.companion.companionAllowedClasses, '7');
     assert.ok(savedServer.updatedAt > 0);
 
     r = await request('/server');

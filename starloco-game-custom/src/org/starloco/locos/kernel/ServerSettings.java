@@ -3,6 +3,7 @@ package org.starloco.locos.kernel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.starloco.locos.bot.BotChatAgent;
+import org.starloco.locos.bot.CompanionSettings;
 
 import java.io.File;
 import java.util.concurrent.Executors;
@@ -167,6 +168,14 @@ public final class ServerSettings {
             applied += applyInt(botChat, "followUpMinutes", 1, 30, agent::setFollowUpMinutes);
             applied += applyDouble(botChat, "temperature", 0d, 2d, agent::setTemperature);
             applied += applyString(botChat, "extraPrompt", 600, agent::setExtraPrompt);
+        }
+
+        JsonNode companion = root.path("companion");
+        if (companion.isObject()) {
+            applied += applyBool(companion, "companionEnabled", CompanionSettings::setEnabled);
+            applied += applyInt(companion, "companionMaxActive", 1, 1000, CompanionSettings::setMaxActive);
+            applied += applyInt(companion, "companionLevelOffset", -199, 199, CompanionSettings::setLevelOffset);
+            applied += applyString(companion, "companionAllowedClasses", 100, CompanionSettings::setAllowedClasses);
         }
 
         return applied;
