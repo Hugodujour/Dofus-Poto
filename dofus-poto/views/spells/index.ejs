@@ -1,0 +1,119 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <div class="notice notice-info">
+        Les sorts du jeu sont lus dans la table <code>sorts</code> de la base <code>starloco_game</code>.
+        Chaque modification est appliquée <strong>à chaud</strong> par le serveur de jeu (délai d'environ une seconde)
+        et un message rouge est diffusé aux joueurs connectés.
+        L'affichage du sort dans le client Dofus (valeurs, portée, PA, etc.) est mis à jour au prochain lancement du client.
+      </div>
+
+      <section class="card">
+        <div class="toolbar">
+          <form method="get" action="/spells" class="search-form">
+            <% if (selectedClass !== 'all') { %>
+              <input type="hidden" name="class" value="<%= selectedClass %>">
+            <% } %>
+            <input type="search" name="q" value="<%= q %>" placeholder="Rechercher un sort par nom ou ID…" aria-label="Rechercher un sort">
+            <button type="submit" class="btn btn-outline">Rechercher</button>
+            <% if (q || selectedClass !== 'all') { %>
+              <a class="btn btn-ghost" href="/spells">Réinitialiser</a>
+            <% } %>
+          </form>
+          <div class="table-meta spell-meta">
+            <span><%= filteredCount %> sort(s) affiché(s) sur <%= totalSpells %></span>
+            <% if (q) { %><span class="muted">Recherche : « <%= q %> »</span><% } %>
+          </div>
+        </div>
+
+        <nav class="spell-tabs" aria-label="Filtrer par classe">
+          <% tabs.forEach((tab) => { %>
+            <a class="spell-tab <%= selectedClass === tab.key ? 'active' : '' %>"
+               href="/spells?class=<%= tab.key %><%= q ? '&q=' + encodeURIComponent(q) : '' %>">
+              <% if (tab.color) { %><span class="class-dot" style="background: <%= tab.color %>"></span><% } %>
+              <span><%= tab.name %></span>
+              <span class="spell-tab-count"><%= tab.count %></span>
+            </a>
+          <% }); %>
+        </nav>
+      </section>
+
+      <% if (!groups.length) { %>
+        <section class="card">
+          <div class="empty-state">
+            <strong>Aucun sort trouvé</strong>
+            <span>Essayez un autre nom, un identifiant ou une autre classe.</span>
+            <a class="btn btn-outline btn-sm" href="/spells">Voir tous les sorts</a>
+          </div>
+        </section>
+      <% } %>
+
+      <% groups.forEach((group) => { %>
+        <% const isOther = group.key === 'autres'; %>
+        <section class="card spell-section" id="class-<%= group.key %>">
+          <% if (isOther) { %>
+            <details class="spell-details" <%= group.open ? 'open' : '' %>>
+              <summary class="spell-section-head">
+                <div class="class-title">
+                  <span class="class-emblem" style="background: <%= group.color %>">A</span>
+                  <div>
+                    <p class="eyebrow">Monstres, percepteurs, invocations et sorts divers</p>
+                    <h3><%= group.name %> <span class="badge badge-muted"><%= group.spells.length %></span></h3>
+                  </div>
+                </div>
+                <span class="muted spell-details-hint">Cliquer pour afficher / masquer</span>
+              </summary>
+              <div class="spell-grid">
+                <% group.spells.forEach((spell) => { %>
+                  <a class="spell-card" id="spell-<%= spell.id %>" href="/spells/<%= spell.id %>/edit" title="Modifier <%= spell.nom %>">
+                    <img class="spell-icon" src="<%= spell.icon %>" alt="" loading="lazy" width="48" height="48">
+                    <span class="spell-card-body">
+                      <strong><%= spell.nom %></strong>
+                      <small>#<%= spell.id %></small>
+                    </span>
+                    <span class="spell-edit">Modifier</span>
+                  </a>
+                <% }); %>
+              </div>
+            </details>
+          <% } else { %>
+            <div class="spell-section-head">
+              <div class="class-title">
+                <span class="class-emblem" style="background: <%= group.color %>"><%= group.name.slice(0, 1) %></span>
+                <div>
+                  <p class="eyebrow">
+                    <% if (group.first) { %>
+                      Sorts #<%= group.first %> à #<%= group.last %>
+                    <% } else { %>
+                      Sort de base
+                    <% } %>
+                  </p>
+                  <h3><%= group.name %> <span class="badge badge-muted"><%= group.spells.length %></span></h3>
+                </div>
+              </div>
+            </div>
+            <div class="spell-grid">
+              <% group.spells.forEach((spell) => { %>
+                <a class="spell-card" id="spell-<%= spell.id %>" href="/spells/<%= spell.id %>/edit" title="Modifier <%= spell.nom %>">
+                  <img class="spell-icon" src="<%= spell.icon %>" alt="" loading="lazy" width="48" height="48">
+                  <span class="spell-card-body">
+                    <strong><%= spell.nom %></strong>
+                    <small>#<%= spell.id %></small>
+                  </span>
+                  <span class="spell-edit">Modifier</span>
+                </a>
+              <% }); %>
+            </div>
+          <% } %>
+        </section>
+      <% }); %>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

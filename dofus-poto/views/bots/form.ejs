@@ -1,0 +1,229 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <div class="breadcrumb-row">
+        <a href="/bots" class="back-link">← Retour aux bots</a>
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <form method="post" action="/bots" class="form-card" id="bot-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="originalName" value="<%= originalName %>">
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Identité</h3>
+            <p>Nom, classe, sexe et niveau affichés aux joueurs.</p>
+          </div>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="name">Nom du bot *</label>
+              <input id="name" type="text" name="name" maxlength="40" required value="<%= form.name %>" autofocus>
+            </div>
+            <div class="field">
+              <label for="breed">Classe *</label>
+              <select id="breed" name="breed" required>
+                <% for (let i = 1; i <= 12; i++) { %>
+                  <option value="<%= i %>" <%= form.breed === i ? 'selected' : '' %>><%= i %> · <%= helpers.breedLabel(i) %></option>
+                <% } %>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sex">Sexe</label>
+              <select id="sex" name="sex">
+                <option value="1" <%= form.sex === 1 ? 'selected' : '' %>>Masculin</option>
+                <option value="0" <%= form.sex === 0 ? 'selected' : '' %>>Féminin</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="level">Niveau *</label>
+              <input id="level" type="number" name="level" min="1" max="200" required value="<%= form.level %>">
+            </div>
+            <div class="field field-check">
+              <label class="checkbox-label">
+                <input type="checkbox" name="enabled" value="1" <%= form.enabled ? 'checked' : '' %>>
+                <span>Bot actif</span>
+              </label>
+              <small class="hint">Un bot inactif n'est pas chargé par le serveur de jeu.</small>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Apparence</h3>
+            <p>Couleurs hexadécimales sur 6 caractères, ou <code>-1</code> pour la couleur par défaut.</p>
+          </div>
+          <div class="color-inputs">
+            <% ['color0', 'color1', 'color2'].forEach((name, i) => { %>
+              <div class="field">
+                <label for="<%= name %>">Couleur <%= i + 1 %></label>
+                <div class="color-input-wrap">
+                  <span class="color-swatch" data-color-preview></span>
+                  <input id="<%= name %>" type="text" name="<%= name %>" maxlength="7" data-color-input value="<%= form.colors[i] %>" placeholder="-1">
+                </div>
+              </div>
+            <% }); %>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Déplacement</h3>
+            <p>Un bot statique reste sur une carte. Un bot voyageur suit une route de cartes, éventuellement en convoi vers Astrub.</p>
+          </div>
+
+          <div class="field field-check">
+            <label class="checkbox-label">
+              <input type="checkbox" name="traveler" value="1" id="traveler-check" <%= form.traveler ? 'checked' : '' %>>
+              <span>Bot voyageur</span>
+            </label>
+          </div>
+
+          <div id="static-fields" class="form-grid">
+            <div class="field">
+              <label for="mapId">Carte (mapId) *</label>
+              <div class="input-with-button">
+                <input id="mapId" type="number" name="mapId" min="1" value="<%= form.mapId || '' %>">
+                <button type="button" class="btn btn-outline btn-sm" data-map-picker="single" data-target="#mapId">Choisir sur la carte</button>
+              </div>
+              <small class="hint">Identifiant de la carte où le bot apparaît. Cliquez sur une carte pour le remplir automatiquement.</small>
+            </div>
+            <div class="field">
+              <label for="cell">Cellule de départ <small>(0 = auto)</small></label>
+              <input id="cell" type="number" name="cell" min="0" value="<%= form.cell %>">
+            </div>
+            <div class="field field-check">
+              <label class="checkbox-label">
+                <input type="checkbox" name="lumberjack" value="1" <%= form.lumberjack ? 'checked' : '' %>>
+                <span>Bûcheron fair-play (frêne uniquement, max 1/3 des arbres)</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="traveler-fields">
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="route">Route (identifiants de cartes séparés par des virgules) *</label>
+                <div class="input-with-button">
+                  <input id="route" type="text" name="route" value="<%= form.route %>" placeholder="10286, 10287, 10288">
+                  <button type="button" class="btn btn-outline btn-sm" data-map-picker="route" data-target="#route">Ajouter des cartes</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="start_index">Index de départ</label>
+                <input id="start_index" type="number" name="start_index" min="0" value="<%= form.startIndex %>">
+              </div>
+              <div class="field">
+                <label for="cellTraveler">Cellule de départ <small>(0 = auto)</small></label>
+                <input id="cellTraveler" type="number" name="cellTraveler" min="0" value="<%= form.cell %>">
+              </div>
+            </div>
+            <div class="field field-check">
+              <label class="checkbox-label">
+                <input type="checkbox" name="teleport_back" value="1" id="teleport-back-check" <%= form.teleportBack ? 'checked' : '' %>>
+                <span>Convoi avec retour au départ (teleportBack)</span>
+              </label>
+            </div>
+            <div id="convoy-fields" class="form-grid">
+              <div class="field">
+                <label for="return_cell">Cellule de retour</label>
+                <input id="return_cell" type="number" name="return_cell" min="0" value="<%= form.returnCell %>">
+              </div>
+              <div class="field">
+                <label for="dwell_min">Pause min (ms)</label>
+                <input id="dwell_min" type="number" name="dwell_min" min="0" value="<%= form.dwellMin %>">
+              </div>
+              <div class="field">
+                <label for="dwell_max">Pause max (ms)</label>
+                <input id="dwell_max" type="number" name="dwell_max" min="0" value="<%= form.dwellMax %>">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Agent conversationnel</h3>
+            <p>Personnalité du bot quand il répond aux joueurs via le modèle local (en plus de ses phrases et de sa classe).</p>
+          </div>
+          <div class="field field-check">
+            <label class="checkbox-label">
+              <input type="checkbox" name="aiEnabled" value="1" <%= form.aiEnabled ? 'checked' : '' %>>
+              <span>Répond aux joueurs avec l'agent conversationnel</span>
+            </label>
+            <small class="hint">Décochez pour que ce bot garde uniquement ses phrases et conversations scriptées.</small>
+          </div>
+          <div class="field">
+            <label for="aiPrompt">Instructions de personnalité <small>(optionnel, 500 caractères max)</small></label>
+            <textarea id="aiPrompt" name="aiPrompt" rows="4" maxlength="500" placeholder="Ex : Tu es un vieux briscard râleur mais généreux. Tu parles avec des expressions rurales et tu adores les kamas."><%= form.aiPrompt %></textarea>
+            <small class="hint">Ajoutées au rôle du bot pour toutes ses réponses générées.</small>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Phrases &amp; salutations</h3>
+            <p>Une phrase par ligne. Laissez vide pour utiliser les phrases globales définies dans « Phrases &amp; réglages ».</p>
+          </div>
+          <div class="form-grid two">
+            <div class="field">
+              <label for="phrases">Phrases du bot</label>
+              <textarea id="phrases" name="phrases" rows="7" placeholder="Salut tout le monde !&#10;Quelqu'un veut farmer ?"><%= form.phrases %></textarea>
+            </div>
+            <div class="field">
+              <label for="greetings">Salutations du bot <small>(utiliser <code>#name</code>)</small></label>
+              <textarea id="greetings" name="greetings" rows="7" placeholder="Salut #name !&#10;Bienvenue sur Incarnam #name !"><%= form.greetings %></textarea>
+            </div>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/bots">Annuler</a>
+          <button type="submit" class="btn btn-primary"><%= isNew ? 'Créer le bot' : 'Enregistrer les modifications' %></button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+
+<div class="map-modal-backdrop" id="map-picker-modal" hidden>
+  <div class="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-picker-title">
+    <div class="map-modal-head">
+      <div>
+        <h3 id="map-picker-title">Choisir une carte</h3>
+        <p id="map-picker-subtitle">Cliquez sur une carte du jeu pour renseigner son mapId automatiquement.</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="map-picker-close">Fermer</button>
+    </div>
+    <div class="map-modal-controls">
+      <div class="map-control-group">
+        <label for="map-picker-subarea">Zone</label>
+        <select id="map-picker-subarea"></select>
+      </div>
+      <div class="map-control-group">
+        <label for="map-picker-search">Aller à un mapId</label>
+        <div class="map-search-row">
+          <input id="map-picker-search" type="search" inputmode="numeric" placeholder="ex: 10286">
+          <button type="button" class="btn btn-outline btn-sm" id="map-picker-search-btn">Afficher</button>
+        </div>
+      </div>
+      <div class="map-picker-status" id="map-picker-status"></div>
+    </div>
+    <div class="map-modal-body" id="map-picker-scroll">
+      <div id="map-picker-grid" class="map-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/map-picker.js"></script>
+<%- include('../partials/footer') %>

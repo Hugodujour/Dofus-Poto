@@ -1,0 +1,38 @@
+<% const fieldPrefix = prefix; %>
+<div class="spell-effect-row" data-effect-row>
+  <div class="field spell-effect-type">
+    <label>Type d'effet</label>
+    <select name="<%= fieldPrefix %>_id" data-field="id">
+      <% effectOptions.forEach((opt) => { %>
+        <option value="<%= opt.value %>" <%= String(row.id) === String(opt.value) ? 'selected' : '' %>><%= opt.value %> — <%= opt.label %></option>
+      <% }); %>
+    </select>
+  </div>
+  <div class="spell-effect-params">
+    <div class="field">
+      <label>Valeur 1</label>
+      <input type="text" inputmode="numeric" name="<%= fieldPrefix %>_v1" data-field="v1" value="<%= row.v1 %>" placeholder="ex. 2">
+    </div>
+    <div class="field">
+      <label>Valeur 2</label>
+      <input type="text" inputmode="numeric" name="<%= fieldPrefix %>_v2" data-field="v2" value="<%= row.v2 %>" placeholder="ex. 6 ou -1">
+    </div>
+    <div class="field">
+      <label>Valeur 3</label>
+      <input type="text" inputmode="numeric" name="<%= fieldPrefix %>_v3" data-field="v3" value="<%= row.v3 %>" placeholder="souvent -1">
+    </div>
+    <div class="field">
+      <label>Durée <small>(tours)</small></label>
+      <input type="text" inputmode="numeric" name="<%= fieldPrefix %>_turns" data-field="turns" value="<%= row.turns %>" placeholder="0">
+    </div>
+    <div class="field">
+      <label>Chance <small>(%)</small></label>
+      <input type="text" inputmode="numeric" name="<%= fieldPrefix %>_chance" data-field="chance" value="<%= row.chance %>" placeholder="0">
+    </div>
+    <div class="field">
+      <label>Jet <small>(ex. 1d5+1)</small></label>
+      <input type="text" name="<%= fieldPrefix %>_jet" data-field="jet" value="<%= row.jet %>" placeholder="vide si aucun">
+    </div>
+  </div>
+  <button type="button" class="btn btn-sm btn-danger spell-effect-remove" data-remove-effect title="Supprimer cet effet">Supprimer</button>
+</div>

@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "id": "serveur",
+      "keywords": ["serveur", "dofus retro", "version", "1.39", "prive", "privee", "rate", "taux", "xp", "drop", "kamas", "prospection"],
+      "title": "Informations generales sur le serveur",
+      "text": "Le serveur est un serveur prive Dofus Retro 1.39.8 centre sur Incarnam et Astrub. Les taux et reglages peuvent etre modifies par l'administration et sont appliques a chaud."
+    },
+    {
+      "id": "incarnam",
+      "keywords": ["incarnam", "debut", "debutant", "quitter", "partir", "astrub", "voyage", "sortir", "zaap", "zaapis"],
+      "title": "Incarnam et Astrub",
+      "text": "Incarnam est la zone de depart des nouveaux aventuriers. On rejoint Astrub par les sorties de la zone ou en suivant le convoi de bots qui fait regulierement la route entre Incarnam et Astrub. Les zaaps permettent ensuite de se deplacer entre les zones."
+    },
+    {
+      "id": "classes",
+      "keywords": ["classe", "classes", "feca", "osamodas", "enutrof", "sram", "xelor", "ecaflip", "eniripsa", "iop", "cra", "sadida", "sacrieur", "pandawa"],
+      "title": "Les classes",
+      "text": "Les douze classes de Dofus Retro sont : Feca, Osamodas, Enutrof, Sram, Xelor, Ecaflip, Eniripsa, Iop, Cra, Sadida, Sacrieur et Pandawa. Chacune a ses sorts, ses statistiques et son role en combat."
+    },
+    {
+      "id": "metiers",
+      "keywords": ["metier", "metiers", "bucheron", "bucheronne", "paysan", "paysanne", "pecheur", "peche", "recolte", "recolter", "ble", "frene", "mineur", "alchimiste", "artisan", "forgemagie", "fm"],
+      "title": "Les metiers",
+      "text": "Les metiers se montent en recoltant des ressources et en fabriquant des objets : bucheron (frene), paysan (ble), pecheur, mineur, alchimiste, tailleur, forgeron, etc. Des bots recolteurs fair-play travaillent aussi sur les cartes d'Incarnam et d'Astrub sans vider les ressources. La forgemagie permet d'ameliorer les objets."
+    },
+    {
+      "id": "hdv",
+      "keywords": ["hdv", "hotel", "hotel de vente", "vente", "vendre", "acheter", "stuff", "equipement", "equipements", "arme", "armes", "ressource", "ressources", "shop", "magasin", "commerce"],
+      "title": "Les HDV",
+      "text": "Les HDV du serveur sont approvisionnes automatiquement en armes, equipements, ressources et objets de metiers au jet parfait, avec un stock infini et des prix adaptes au niveau. On y trouve aussi les annonces deposees par les joueurs. Les bots marchands tiennent egalement de petites boutiques sur certaines cartes."
+    },
+    {
+      "id": "marchands",
+      "keywords": ["marchand", "marchands", "boutique", "boutiques", "vendeur", "vendeurs", "epicerie", "marchandise", "marchandises"],
+      "title": "Les marchands",
+      "text": "Plusieurs bots marchands tiennent boutique sur des cartes d'Incarnam et d'Astrub : ils vendent des objets au jet parfait, souvent a prix fixe et en stock illimite."
+    },
+    {
+      "id": "combat",
+      "keywords": ["combat", "combats", "tour", "tours", "sort", "sorts", "pa", "pm", "element", "elementaire", "donjon", "donjons", "bouftou", "monstre", "monstres", "niveau", "xp", "experience"],
+      "title": "Combats et progression",
+      "text": "Les combats se jouent au tour par tour : chaque personnage dispose de points d'action (PA), de points de mouvement (PM) et de sorts. On gagne de l'experience et des kamas en combattant les monstres et en terminant les donjons, puis on ameliore ses sorts et son equipement."
+    },
+    {
+      "id": "bots",
+      "keywords": ["bot", "bots", "ia", "intelligence", "agent", "conversation", "parler", "discuter", "qui es-tu", "qui etes-vous"],
+      "title": "Les bots d'Incarnam et d'Astrub",
+      "text": "Les bots sont des aventuriers virtuels qui se promenent, parlent, recoltes, commercent et voyagent entre les cartes. Tu peux leur parler sur le chat de la carte, sur le canal Incarnam ou en message prive : le bot interpelle ou le plus proche te repond en restant dans son personnage."
+    }
+  ]
+}

@@ -1,0 +1,286 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <div class="breadcrumb-row">
+        <a href="/spells?class=<%= spellClass.key %>#spell-<%= spell.id %>" class="back-link">← Retour aux sorts de <%= spellClass.name %></a>
+      </div>
+
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <section class="card spell-form-head">
+        <img class="spell-icon spell-form-icon" src="<%= iconUrl %>" alt="" width="64" height="64">
+        <div>
+          <p class="eyebrow">Sort #<%= spell.id %> · <%= spellClass.name %></p>
+          <h2><%= spell.nom %></h2>
+          <p class="muted">
+            Modifiez les valeurs avec les champs ci-dessous ; les codes techniques sont conservés automatiquement.
+          </p>
+        </div>
+      </section>
+
+      <form method="post" action="/spells/<%= spell.id %>" class="form-card spell-form" id="spell-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Identité du sort</h3>
+            <p>Nom affiché aux joueurs et apparence du sort.</p>
+          </div>
+          <div class="form-grid">
+            <div class="field span-2">
+              <label for="nom">Nom du sort</label>
+              <input id="nom" type="text" name="nom" maxlength="100" value="<%= form.nom %>" autofocus>
+            </div>
+            <div class="field">
+              <label for="sprite">Animation du sort <small>(sprite)</small></label>
+              <input id="sprite" type="number" name="sprite" required value="<%= form.sprite %>">
+              <small class="hint">Animation jouée pendant le sort ; <code>-1</code> aucune. N'influence pas l'icône.</small>
+            </div>
+            <div class="field">
+              <label for="spriteInfos">Cadrage de l'animation <small>(x,y,z)</small></label>
+              <input id="spriteInfos" type="text" name="spriteInfos" maxlength="20" required value="<%= form.spriteInfos %>" placeholder="0,1,1">
+              <small class="hint">Trois nombres, généralement <code>0,1,1</code>.</small>
+            </div>
+            <div class="field">
+              <label for="type">Type de sort</label>
+              <input id="type" type="number" name="type" required value="<%= form.type %>">
+              <small class="hint">Valeur technique du serveur (souvent <code>1</code>).</small>
+            </div>
+            <div class="field">
+              <label for="duration">Durée d'affichage <small>(ms)</small></label>
+              <input id="duration" type="number" name="duration" min="0" max="32767" required value="<%= form.duration %>">
+            </div>
+            <div class="field span-2">
+              <label for="effectTarget">Cibles des effets</label>
+              <input id="effectTarget" type="text" name="effectTarget" maxlength="300" value="<%= form.effectTarget %>" placeholder="0">
+              <small class="hint">Codes de ciblage, par exemple <code>4:4</code>. En cas de doute, ne pas modifier.</small>
+            </div>
+          </div>
+
+          <details class="spell-advanced spell-identity-advanced">
+            <summary>Options avancées du sort</summary>
+            <div class="form-grid">
+              <div class="field">
+                <label for="invalid_state">États interdits</label>
+                <input id="invalid_state" type="text" name="invalid_state" maxlength="255" value="<%= form.invalid_state %>" placeholder="vide ou ex. 300">
+                <small class="hint">Empêche le lancer si le lanceur possède cet état.</small>
+              </div>
+              <div class="field">
+                <label for="needed_state">États requis</label>
+                <input id="needed_state" type="text" name="needed_state" maxlength="255" value="<%= form.needed_state %>" placeholder="vide ou ex. 7">
+                <small class="hint">Le lanceur doit posséder cet état pour lancer le sort.</small>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <section class="form-section">
+          <div class="section-heading">
+            <h3>Niveaux du sort</h3>
+            <p>
+              Chaque niveau est découpé en champs lisibles : effets, coût en PA, portée, taux de coup critique / échec critique et options.
+              Le résumé en haut de chaque niveau récapitule les valeurs principales.
+            </p>
+            <p class="hint spell-level-help">
+              Pour un effet : <strong>Valeur 1</strong> = montant principal, <strong>Valeur 2</strong> = valeur maximale (souvent <code>-1</code>),
+              <strong>Valeur 3</strong> = paramètre complémentaire (souvent <code>-1</code>), <strong>Durée</strong> en tours,
+              <strong>Chance</strong> en % (<code>0</code> = toujours), <strong>Jet</strong> = formule de tirage (ex. <code>1d5+1</code> = entre 1 et 5, +1).
+            </p>
+          </div>
+
+          <div class="spell-levels-list">
+            <% levels.forEach((lvl) => { %>
+              <%
+                const isOptional = lvl.level >= 5;
+                const defaultData = {
+                  effects: [],
+                  ccEffects: [],
+                  pa: '0',
+                  poMin: '0',
+                  poMax: '0',
+                  ccRate: '0',
+                  ecRate: '0',
+                  line: false,
+                  los: false,
+                  emptyCell: false,
+                  modifPO: false,
+                  hidden11: '0',
+                  maxByTurn: '0',
+                  maxByTarget: '0',
+                  cooldown: '0',
+                  rangeType: '',
+                  hidden16: '-1',
+                  hidden17: '18; 19; 3; 1; 41',
+                  requiredLevel: '0',
+                  ecEndTurn: false,
+                };
+                const d = lvl.mode === 'structured' ? lvl.data : (lvl.mode === 'absent' ? defaultData : null);
+                const num = (level, suffix) => `lvl${level}_${suffix}`;
+                const effPrefix = `lvl${lvl.level}_eff`;
+                const ccPrefix = `lvl${lvl.level}_cc`;
+              %>
+              <div class="spell-level-card <%= lvl.present ? '' : 'is-absent' %>" data-spell-level data-level="<%= lvl.level %>" data-on-mode="<%= lvl.onMode %>" id="niveau-<%= lvl.level %>">
+                <input type="hidden" name="lvl<%= lvl.level %>_mode" value="<%= lvl.mode %>" data-level-mode>
+
+                <div class="spell-level-head">
+                  <% if (isOptional) { %>
+                    <label class="checkbox-label spell-level-toggle">
+                      <input type="checkbox" name="lvl<%= lvl.level %>_enabled" value="1" <%= lvl.present ? 'checked' : '' %> data-level-enabled>
+                      <span><strong>Niveau <%= lvl.level %> utilisé</strong></span>
+                    </label>
+                  <% } else { %>
+                    <h4>Niveau <%= lvl.level %></h4>
+                  <% } %>
+                  <% if (lvl.mode === 'structured' && lvl.summary) { %>
+                    <span class="spell-level-summary"><%= lvl.summary %></span>
+                  <% } else if (lvl.mode === 'absent') { %>
+                    <span class="muted spell-level-summary">Niveau non utilisé</span>
+                  <% } else if (lvl.mode === 'raw') { %>
+                    <span class="badge badge-muted">Format historique</span>
+                  <% } %>
+                </div>
+
+                <div class="spell-level-editor" data-level-editor <%= lvl.present ? '' : 'hidden' %>>
+                  <% if (lvl.mode === 'raw') { %>
+                    <div class="spell-raw-warning">
+                      Ce niveau utilise un format historique non standard (souvent un sort de monstre).
+                      Il est conservé tel quel en mode expert : modifiez la ligne ci-dessous uniquement si vous savez ce que vous faites.
+                    </div>
+                    <div class="field">
+                      <label for="<%= num(lvl.level, 'raw') %>">Données du niveau <%= lvl.level %></label>
+                      <textarea id="<%= num(lvl.level, 'raw') %>" name="<%= num(lvl.level, 'raw') %>" rows="4" class="mono spell-lvl-input" spellcheck="false"><%= lvl.rawText %></textarea>
+                    </div>
+                  <% } else { %>
+                    <div class="spell-stats-grid">
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'pa') %>">Coût en PA</label>
+                        <input id="<%= num(lvl.level, 'pa') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'pa') %>" value="<%= d.pa %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'poMin') %>">Portée min <small>(cases)</small></label>
+                        <input id="<%= num(lvl.level, 'poMin') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'poMin') %>" value="<%= d.poMin %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'poMax') %>">Portée max <small>(cases)</small></label>
+                        <input id="<%= num(lvl.level, 'poMax') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'poMax') %>" value="<%= d.poMax %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'ccRate') %>">Taux de CC <small>(%)</small></label>
+                        <input id="<%= num(lvl.level, 'ccRate') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'ccRate') %>" value="<%= d.ccRate %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'ecRate') %>">Taux d'EC <small>(%)</small></label>
+                        <input id="<%= num(lvl.level, 'ecRate') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'ecRate') %>" value="<%= d.ecRate %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'requiredLevel') %>">Niveau requis</label>
+                        <input id="<%= num(lvl.level, 'requiredLevel') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'requiredLevel') %>" value="<%= d.requiredLevel %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'cooldown') %>">Rechargement <small>(tours)</small></label>
+                        <input id="<%= num(lvl.level, 'cooldown') %>" type="number" min="0" max="9999" name="<%= num(lvl.level, 'cooldown') %>" value="<%= d.cooldown %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'maxByTurn') %>">Max par tour</label>
+                        <input id="<%= num(lvl.level, 'maxByTurn') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'maxByTurn') %>" value="<%= d.maxByTurn %>">
+                      </div>
+                      <div class="field">
+                        <label for="<%= num(lvl.level, 'maxByTarget') %>">Max par cible</label>
+                        <input id="<%= num(lvl.level, 'maxByTarget') %>" type="number" min="0" max="999" name="<%= num(lvl.level, 'maxByTarget') %>" value="<%= d.maxByTarget %>">
+                      </div>
+                    </div>
+
+                    <div class="spell-flag-grid">
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="<%= num(lvl.level, 'line') %>" value="1" <%= d.line ? 'checked' : '' %>>
+                        <span>Lancer en ligne droite</span>
+                      </label>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="<%= num(lvl.level, 'los') %>" value="1" <%= d.los ? 'checked' : '' %>>
+                        <span>Nécessite une ligne de vue</span>
+                      </label>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="<%= num(lvl.level, 'emptyCell') %>" value="1" <%= d.emptyCell ? 'checked' : '' %>>
+                        <span>Uniquement sur une case vide</span>
+                      </label>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="<%= num(lvl.level, 'modifPO') %>" value="1" <%= d.modifPO ? 'checked' : '' %>>
+                        <span>Modifie la portée (PO)</span>
+                      </label>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="<%= num(lvl.level, 'ecEndTurn') %>" value="1" <%= d.ecEndTurn ? 'checked' : '' %>>
+                        <span>L'échec critique met fin au tour</span>
+                      </label>
+                    </div>
+
+                    <div class="spell-effects-block">
+                      <div class="spell-effects-head">
+                        <div>
+                          <strong>Effets normaux</strong>
+                          <small>Appliqués quand le sort touche la cible.</small>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline" data-add-effect data-prefix="<%= effPrefix %>" data-target="list-<%= effPrefix %>">+ Ajouter un effet</button>
+                      </div>
+                      <div class="spell-effect-list" id="list-<%= effPrefix %>" data-effect-list>
+                        <% d.effects.forEach((row) => { %>
+                          <%- include('partials/effect-row', { prefix: effPrefix, row, effectOptions }) %>
+                        <% }); %>
+                      </div>
+                    </div>
+
+                    <div class="spell-effects-block">
+                      <div class="spell-effects-head">
+                        <div>
+                          <strong>Effets en coup critique (CC)</strong>
+                          <small>Remplacent les effets normaux lors d'un coup critique.</small>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline" data-add-effect data-prefix="<%= ccPrefix %>" data-target="list-<%= ccPrefix %>">+ Ajouter un effet CC</button>
+                      </div>
+                      <div class="spell-effect-list" id="list-<%= ccPrefix %>" data-effect-list>
+                        <% d.ccEffects.forEach((row) => { %>
+                          <%- include('partials/effect-row', { prefix: ccPrefix, row, effectOptions }) %>
+                        <% }); %>
+                      </div>
+                    </div>
+
+                    <details class="spell-advanced">
+                      <summary>Options avancées du niveau <%= lvl.level %></summary>
+                      <div class="form-grid">
+                        <div class="field">
+                          <label for="<%= num(lvl.level, 'rangeType') %>">Type de portée <small>(code client)</small></label>
+                          <input id="<%= num(lvl.level, 'rangeType') %>" type="text" name="<%= num(lvl.level, 'rangeType') %>" value="<%= d.rangeType %>" placeholder="PaPa">
+                          <small class="hint">Suite de codes de portée utilisée par le client (ex. <code>PaPa</code>, <code>CcCc</code>).</small>
+                        </div>
+                      </div>
+                      <input type="hidden" name="<%= num(lvl.level, 'hidden11') %>" value="<%= d.hidden11 %>">
+                      <input type="hidden" name="<%= num(lvl.level, 'hidden16') %>" value="<%= d.hidden16 %>">
+                      <input type="hidden" name="<%= num(lvl.level, 'hidden17') %>" value="<%= d.hidden17 %>">
+                    </details>
+                  <% } %>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+        </section>
+
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/spells?class=<%= spellClass.key %>#spell-<%= spell.id %>">Annuler</a>
+          <button type="submit" class="btn btn-primary">Enregistrer le sort</button>
+        </div>
+
+        <template id="spell-effect-template">
+          <%- include('partials/effect-row', { prefix: '__EFF__', row: { id: '99', v1: '0', v2: '0', v3: '-1', turns: '0', chance: '0', jet: '1d1+0' }, effectOptions }) %>
+        </template>
+      </form>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,21 @@
+{
+  "name": "dofus-poto",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Panneau d'administration sur mesure Dofus-poto (bots et serveur)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cookie-session": "^2.1.0",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "mysql2": "^3.27.0"
+  }
+}

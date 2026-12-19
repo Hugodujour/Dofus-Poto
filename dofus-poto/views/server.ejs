@@ -1,0 +1,91 @@
+<%- include('partials/head') %>
+<div class="app-shell">
+  <%- include('partials/sidebar') %>
+  <div class="main">
+    <%- include('partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('partials/flash') %>
+    </div>
+    <main class="content">
+      <% if (error) { %>
+        <div class="alert alert-danger"><%= error %></div>
+      <% } %>
+
+      <div class="notice notice-info">
+        Ces réglages sont appliqués <strong>à chaud</strong> par le serveur de jeu (délai d'environ une seconde) et conservés dans <code>server-settings/server.json</code>.
+      </div>
+
+      <form method="post" action="/server" class="form-card">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+        <% sections.forEach((section) => { %>
+          <section class="form-section">
+            <div class="section-heading">
+              <h3><%= section.title %></h3>
+              <p><%= section.description %></p>
+            </div>
+            <% if (section.key === 'gameplay' || section.key === 'modes') { %>
+              <div class="checkbox-grid">
+                <% section.fields.filter((f) => f.type === 'bool').forEach((field) => { %>
+                  <label class="toggle-card">
+                    <input type="checkbox" name="<%= field.key %>" value="1" <%= helpers.truthy(form[section.key][field.key]) ? 'checked' : '' %>>
+                    <span>
+                      <strong><%= field.label %></strong>
+                      <% if (field.hint) { %><small><%= field.hint %></small><% } %>
+                    </span>
+                  </label>
+                <% }); %>
+              </div>
+              <div class="form-grid numbers-grid">
+                <% section.fields.filter((f) => f.type !== 'bool').forEach((field) => { %>
+                  <div class="field">
+                    <label for="<%= section.key %>_<%= field.key %>"><%= field.label %><% if (field.suffix) { %> <small>(<%= field.suffix %>)</small><% } %></label>
+                    <input id="<%= section.key %>_<%= field.key %>" type="number" name="<%= field.key %>" min="<%= field.min %>" max="<%= field.max %>" step="<%= field.step || 1 %>" required value="<%= form[section.key][field.key] %>">
+                    <% if (field.hint) { %><small class="hint"><%= field.hint %></small><% } %>
+                  </div>
+                <% }); %>
+              </div>
+            <% } else { %>
+              <div class="form-grid numbers-grid">
+                <% section.fields.forEach((field) => { %>
+                  <% if (field.type === 'bool') { %>
+                    <div class="field field-check">
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="<%= field.key %>" value="1" <%= helpers.truthy(form[section.key][field.key]) ? 'checked' : '' %>>
+                        <span><%= field.label %></span>
+                      </label>
+                      <% if (field.hint) { %><small class="hint"><%= field.hint %></small><% } %>
+                    </div>
+                  <% } else if (field.type === 'text') { %>
+                    <div class="field span-full">
+                      <label for="<%= section.key %>_<%= field.key %>"><%= field.label %></label>
+                      <input id="<%= section.key %>_<%= field.key %>" type="text" name="<%= field.key %>" maxlength="<%= field.maxLength %>" value="<%= form[section.key][field.key] %>">
+                      <% if (field.hint) { %><small class="hint"><%= field.hint %></small><% } %>
+                    </div>
+                  <% } else { %>
+                    <div class="field">
+                      <label for="<%= section.key %>_<%= field.key %>"><%= field.label %><% if (field.suffix) { %> <small>(<%= field.suffix %>)</small><% } %></label>
+                      <input id="<%= section.key %>_<%= field.key %>" type="number" name="<%= field.key %>" min="<%= field.min %>" max="<%= field.max %>" step="<%= field.step || 1 %>" required value="<%= form[section.key][field.key] %>">
+                      <% if (field.hint) { %><small class="hint"><%= field.hint %></small><% } %>
+                    </div>
+                  <% } %>
+                <% }); %>
+              </div>
+            <% } %>
+            <% if (section.key === 'botChat') { %>
+              <div class="form-actions" style="margin-top: 1rem;">
+                <button type="submit" formaction="/server/botchat/test" class="btn btn-outline">Tester la connexion Ollama</button>
+              </div>
+            <% } %>
+          </section>
+        <% }); %>
+
+        <div class="form-actions">
+          <a class="btn btn-ghost" href="/">Annuler</a>
+          <button type="submit" class="btn btn-primary">Appliquer les réglages serveur</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<%- include('partials/footer') %>

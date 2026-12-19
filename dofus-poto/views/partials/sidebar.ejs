@@ -1,0 +1,58 @@
+<aside class="sidebar">
+  <a class="brand" href="/">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="7" width="16" height="12" rx="4"></rect>
+        <path d="M12 3v4"></path>
+        <circle cx="9" cy="13" r="1" fill="currentColor" stroke="none"></circle>
+        <circle cx="15" cy="13" r="1" fill="currentColor" stroke="none"></circle>
+        <path d="M9 16.5h6"></path>
+      </svg>
+    </span>
+    <span class="brand-text">
+      <strong>Dofus-poto</strong>
+      <small>Gestion du serveur</small>
+    </span>
+  </a>
+
+  <nav class="nav" aria-label="Navigation principale">
+    <a class="nav-link <%= page === 'dashboard' ? 'active' : '' %>" href="/">
+      <span class="nav-dot"></span> Tableau de bord
+    </a>
+    <a class="nav-link <%= page === 'bots' ? 'active' : '' %>" href="/bots">
+      <span class="nav-dot"></span> Bots
+    </a>
+    <a class="nav-link <%= page === 'server' ? 'active' : '' %>" href="/server">
+      <span class="nav-dot"></span> Serveur
+    </a>
+    <a class="nav-link <%= page === 'botchat' ? 'active' : '' %>" href="/botchat">
+      <span class="nav-dot"></span> Agent IA
+    </a>
+    <a class="nav-link <%= page === 'spells' ? 'active' : '' %>" href="/spells">
+      <span class="nav-dot"></span> Sorts
+    </a>
+    <a class="nav-link <%= page === 'conversations' ? 'active' : '' %>" href="/conversations">
+      <span class="nav-dot"></span> Conversations
+    </a>
+    <a class="nav-link <%= page === 'settings' ? 'active' : '' %>" href="/settings">
+      <span class="nav-dot"></span> Phrases &amp; réglages
+    </a>
+    <a class="nav-link <%= page === 'raw' ? 'active' : '' %>" href="/raw">
+      <span class="nav-dot"></span> JSON brut
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="user-chip">
+      <span class="avatar"><%= (currentUser && currentUser.username ? currentUser.username : '?').slice(0, 1).toUpperCase() %></span>
+      <span>
+        <strong><%= currentUser ? currentUser.username : '' %></strong>
+        <small>Administrateur</small>
+      </span>
+    </div>
+    <form method="post" action="/logout">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button type="submit" class="btn btn-ghost btn-sm btn-block">Déconnexion</button>
+    </form>
+  </div>
+</aside>

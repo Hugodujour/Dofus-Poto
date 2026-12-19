@@ -1,0 +1,55 @@
+{
+  "rates": {
+    "xp": 5,
+    "drop": 2,
+    "prospectThreshold": 0,
+    "kamas": 10,
+    "job": 10,
+    "fm": 5,
+    "honor": 5
+  },
+  "character": {
+    "startLevel": 1,
+    "startKamas": 0,
+    "startMessage": "Welcome to Dofus-Poto!",
+    "startMap": -1,
+    "startCell": -1
+  },
+  "gameplay": {
+    "limitByIp": 8,
+    "timeByTurn": 30,
+    "maxPets": false,
+    "allZaap": false,
+    "allEmotes": false,
+    "allowMulePvp": false,
+    "subscription": false,
+    "resetLimit": true,
+    "autoReboot": false
+  },
+  "modes": {
+    "christmas": false,
+    "halloween": false,
+    "heroic": false,
+    "event": false,
+    "timeBetweenEvent": 60
+  },
+  "botChat": {
+    "enabled": true,
+    "url": "http://host.docker.internal:11434",
+    "model": "gemma3:1b",
+    "timeoutMs": 15000,
+    "cooldownMs": 1000,
+    "gpuLayers": 0,
+    "replyDelayMinMs": 3000,
+    "replyDelayMaxMs": 4000,
+    "maxChars": 180,
+    "contextLines": 4,
+    "memoryTurns": 8,
+    "memoryMinutes": 30,
+    "followUpEnabled": true,
+    "followUpMinutes": 3,
+    "temperature": 0.8,
+    "extraPrompt": ""
+  },
+  "updatedAt": 1797550927684
+}

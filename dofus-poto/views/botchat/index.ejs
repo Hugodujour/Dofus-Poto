@@ -1,0 +1,196 @@
+<%- include('../partials/head') %>
+<div class="app-shell">
+  <%- include('../partials/sidebar') %>
+  <div class="main">
+    <%- include('../partials/topbar') %>
+    <div class="notice-stack">
+      <%- include('../partials/flash') %>
+    </div>
+    <main class="content">
+      <% if (settingsError) { %>
+        <div class="alert alert-danger"><%= settingsError %></div>
+      <% } %>
+
+      <% if (!state) { %>
+        <div class="notice notice-info">
+          Aucun état reçu du serveur de jeu pour le moment. L'agent conversationnel écrit son état dans
+          <code>bot-chat/bot-chat-state.json</code> dès qu'il est démarré et à chaque échange.
+        </div>
+      <% } else { %>
+        <section class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-label">Modèle actif</span>
+            <strong><%= state.model || (settings && settings.model) || '—' %></strong>
+            <span class="stat-meta"><%= state.enabled ? 'Agent activé' : 'Agent désactivé' %></span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Conversations en mémoire</span>
+            <strong><%= (state.conversations || []).length %></strong>
+            <span class="stat-meta"><%= state.memoryTurns %> échanges · <%= state.memoryMinutes %> min</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Réponses générées</span>
+            <strong><%= (state.stats && state.stats.replies) || 0 %></strong>
+            <span class="stat-meta">latence moy. <%= (state.stats && state.stats.avgLatencyMs) || 0 %> ms</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Requêtes / erreurs</span>
+            <strong><%= (state.stats && state.stats.requests) || 0 %><small>/ <%= (state.stats && state.stats.errors) || 0 %></small></strong>
+            <span class="stat-meta"><%= state.followUpEnabled ? 'Relances après ' + state.followUpMinutes + ' min' : 'Relances désactivées' %></span>
+          </article>
+        </section>
+      <% } %>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>Tester le modèle</h3>
+            <p>Envoie un message direct au modèle configuré dans la page Serveur (test brut, sans le délai de 3-4 s appliqué aux réponses en jeu).</p>
+          </div>
+        </div>
+        <form method="post" action="/botchat/test" class="form-card">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="field">
+            <label for="test-prompt">Message du joueur</label>
+            <textarea id="test-prompt" name="prompt" rows="2" maxlength="500" placeholder="Salut, tu fais quoi aujourd'hui ?" required></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Tester le modèle</button>
+          </div>
+        </form>
+        <% if (testResult) { %>
+          <div class="notice <%= testResult.ok ? 'notice-info' : 'notice-warn' %>" style="margin-top: 1rem;">
+            <% if (testResult.ok) { %>
+              <strong>Réponse du modèle :</strong>
+              <p style="white-space: pre-wrap; margin: 0.5rem 0 0;"><%= testResult.reply %></p>
+            <% } else { %>
+              <strong>Échec du test :</strong> <%= testResult.error %>
+            <% } %>
+          </div>
+        <% } %>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>Mémoires actives</h3>
+            <p>Conversations retenues par les bots, avec la relation et l'affinité par joueur.</p>
+          </div>
+          <form method="post" action="/botchat/forget-all" data-confirm="Oublier toutes les conversations et relations de tous les bots ?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button type="submit" class="btn btn-sm btn-danger">Oublier tout</button>
+          </form>
+        </div>
+        <% const memories = (state && Array.isArray(state.conversations)) ? state.conversations : []; %>
+        <% if (memories.length) { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Bot</th>
+                  <th>Joueur</th>
+                  <th>Relation</th>
+                  <th>Échanges</th>
+                  <th>Résumé</th>
+                  <th>Dernier échange</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% memories.forEach((memory) => { %>
+                  <tr>
+                    <td><strong><%= memory.botName || ('#' + memory.botId) %></strong></td>
+                    <td><%= memory.playerName || ('#' + memory.playerId) %></td>
+                    <td>
+                      <span class="badge <%= memory.affinity >= 20 ? 'badge-ok' : (memory.affinity <= -20 ? 'badge-muted' : 'badge-type') %>">
+                        <%= memory.relation || 'neutre' %> (<%= memory.affinity %>)
+                      </span>
+                    </td>
+                    <td><%= memory.exchanges || 0 %> <small>(<%= memory.turns || 0 %> tours)</small></td>
+                    <td><small><%= memory.summary || '—' %></small></td>
+                    <td><small><%= memory.lastUsedAt ? new Date(memory.lastUsedAt).toLocaleString('fr-FR') : '—' %></small></td>
+                    <td class="text-right">
+                      <form method="post" action="/botchat/forget" data-confirm="Oublier la conversation entre <%= memory.botName %> et <%= memory.playerName %> ?">
+                        <input type="hidden" name="_csrf" value="<%= csrf %>">
+                        <input type="hidden" name="conversationKey" value="<%= memory.key %>">
+                        <button type="submit" class="btn btn-sm btn-outline">Oublier</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Aucune conversation en mémoire pour le moment.</p>
+        <% } %>
+      </section>
+
+      <% const followUps = (state && Array.isArray(state.followUps)) ? state.followUps : []; %>
+      <% if (followUps.length) { %>
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h3>Relances programmées</h3>
+              <p>Les bots vont bientôt relancer ces joueurs s'ils sont toujours sur la carte.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Bot</th><th>Joueur</th><th>Carte</th><th>Prévue</th></tr></thead>
+              <tbody>
+                <% followUps.forEach((fu) => { %>
+                  <tr>
+                    <td><%= fu.bot %></td>
+                    <td><%= fu.player %></td>
+                    <td class="mono">#<%= fu.mapId %></td>
+                    <td><%= fu.dueAt ? new Date(fu.dueAt).toLocaleString('fr-FR') : '—' %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h3>Derniers échanges générés</h3>
+            <p>Les 40 dernières réponses envoyées par l'agent conversationnel.</p>
+          </div>
+        </div>
+        <% const recent = (state && Array.isArray(state.recent)) ? state.recent.slice().reverse() : []; %>
+        <% if (recent.length) { %>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Quand</th>
+                  <th>Bot / Joueur</th>
+                  <th>Message du joueur</th>
+                  <th>Réponse du bot</th>
+                  <th>Latence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% recent.slice(0, 20).forEach((ex) => { %>
+                  <tr>
+                    <td><small><%= ex.at ? new Date(ex.at).toLocaleString('fr-FR') : '—' %></small></td>
+                    <td><strong><%= ex.bot %></strong><br><small><%= ex.player %></small></td>
+                    <td><%= ex.message %></td>
+                    <td><%= ex.reply %></td>
+                    <td><%= ex.latencyMs %> ms</td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Aucun échange généré pour le moment.</p>
+        <% } %>
+      </section>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

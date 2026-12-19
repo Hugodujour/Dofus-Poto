@@ -1,0 +1,38 @@
+# Outils / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+.opencode/
+
+# Secrets & configuration locale
+.env
+.env.*
+!.env.example
+secrets/
+dofus-poto/.env
+
+# Donnees d'execution / sauvegardes
+logs/
+backups/
+starloco-docker/backups/
+starloco-docker/server-settings/spells-reload.json
+starloco-docker/server-settings/spells-lang-version.txt
+*.bak
+*.log
+
+# Client de jeu (binaires, non versionne)
+/client-dofus-retro-1.39.8/
+
+# Build
+node_modules/
+dofus-poto/node_modules/
+starloco-game-custom/build/
+starloco-game-custom/.gradle/
+.gradle/
+starloco-docker/game/game-custom.jar
+starloco-docker/web/dofus/
+starloco-docker/server-settings/hdv-reseed.json
+starloco-docker/bot-chat/*.json
+starloco-docker/bot-chat/*.tmp*
