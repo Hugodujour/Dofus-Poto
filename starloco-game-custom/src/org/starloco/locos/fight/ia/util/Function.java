@@ -135,11 +135,13 @@ public class Function {
         return 0;
     }
     public SortStats findSpell(Fighter fighter, int id) {
-        for(SortStats spell : fighter.getMob().getSpells().values()) {
-            if(spell != null && spell.getSpellID() == id)
-                return spell;
+        if (fighter.getMob() != null) {
+            for (SortStats spell : fighter.getMob().getSpells().values()) {
+                if (spell != null && spell.getSpellID() == id)
+                    return spell;
+            }
         }
-        return null;
+        return fighter.spellRankForID(id).orElse(null);
     }
 
     public boolean moveNearIfPossible(Fight fight, Fighter F, Fighter T)

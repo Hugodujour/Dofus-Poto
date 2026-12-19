@@ -17,6 +17,12 @@ public class IAHandler {
 
     public static void select(final Fight fight, final Fighter fighter) {
         IA ia = new Blank(fight, fighter);
+        if (fighter instanceof org.starloco.locos.fight.CompanionFighter) {
+            ia = new org.starloco.locos.fight.ia.type.CompanionIA(fight, fighter);
+            final IA companionIA = ia;
+            companionIA.addNext(companionIA::apply, 250);
+            return;
+        }
         MonsterGrade monsterGrade = fighter.getMob();
 
         if (monsterGrade == null) {

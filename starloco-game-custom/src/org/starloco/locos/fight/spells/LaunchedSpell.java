@@ -14,7 +14,7 @@ public class LaunchedSpell {
     public LaunchedSpell(Fighter t, SortStats SS, Fighter caster) {
         this.target = t;
         this.spellStats = SS;
-        if (caster.getType() == 1 && caster.getPlayer().getObjectsClassSpell().containsKey(SS.getSpellID())) {
+        if (caster.getType() == 1 && caster.getPlayer() != null && caster.getPlayer().getObjectsClassSpell().containsKey(SS.getSpellID())) {
             int modi = caster.getPlayer().getValueOfClassObject(SS.getSpellID(), 286);
             this.cooldown = SS.getCoolDown() - modi;
         } else {

@@ -84,6 +84,17 @@ const SERVER_SECTIONS = [
       { key: 'extraPrompt', label: 'Consignes supplémentaires (optionnel)', type: 'text', maxLength: 600, default: '', hint: 'Ajoutées au rôle de tous les bots (univers, ton, interdictions...).' },
     ],
   },
+  {
+    key: 'companion',
+    title: 'Compagnon / mercenaire (/compagnon)',
+    description: "Compagnon PNJ allié invoqué par la commande /compagnon (ou .compagnon) : il suit le joueur, combat à ses côtés et joue en Eniripsa Feu. Un seul compagnon actif par joueur.",
+    fields: [
+      { key: 'companionEnabled', label: 'Activer le compagnon', type: 'bool', default: true, hint: 'Désactive la commande /compagnon sans couper les bots existants.' },
+      { key: 'companionMaxActive', label: 'Nombre maximum de compagnons actifs', type: 'int', min: 1, max: 1000, default: 100, hint: 'Limite globale de compagnons simultanés sur le serveur (toujours 1 maximum par joueur).' },
+      { key: 'companionLevelOffset', label: 'Décalage de niveau du compagnon', type: 'int', min: -199, max: 199, default: 0, hint: '0 = même niveau que le joueur. Le niveau final est borné entre 1 et 200.' },
+      { key: 'companionAllowedClasses', label: 'Classes autorisées', type: 'text', maxLength: 100, default: '7', hint: 'IDs de classes séparés par des virgules (7 = Eniripsa, seule classe implémentée pour le moment).' },
+    ],
+  },
 ];
 
 function isPlainObject(value) {

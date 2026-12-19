@@ -126,6 +126,18 @@ Le chargement complet prend ~45-70 s (scripts Lua + données).
   que le client transforme automatiquement en lien cliquable vers la boussole.
   `%price%` est formaté lisiblement : `1000 kamas` (< 10 000), `10k`/`200k`, `1M`/`2.8M`.
 - Hooks : `GameClient.sendExtraInformations()` (`onPlayerEnterMap`), `Main.start()` (`ensureStarted`).
+- **Compagnon / mercenaire PNJ** (`/compagnon` ou `.compagnon`, `/compagnon stop` pour le renvoyer) :
+  un seul compagnon actif par joueur, de **même niveau que le joueur** (borné 1–200, décalage
+  réglable), visible comme acteur `GM` qui suit le joueur (`BotManager.tickCompanion`, BFS
+  `computePath`) et rejoint ses combats **PVM/Dopeul au même camp** (`BotManager.attachCompanionToFight`
+  appelé par `Fight.startFight`, combattant `CompanionFighter extends BotFighter` marqué comme
+  invocation de secours pour ne pas bloquer la fin de combat/butin). Le 1er compagnon implémenté
+  est l'**Eniripsa Feu** (`CompanionIA` : soins, Mot Stimulant/Prévention/Régénération, Flamiche /
+  Mot Interdit) avec le stuff du guide Gamosaurus (paliers 20/43/60/92/135/158/199, jet parfait +
+  bonus de panoplie, points en Intelligence jusqu'à 300 puis Vitalité). Réglages à chaud dans
+  `server.json` section `companion` : `companionEnabled`, `companionMaxActive`,
+  `companionLevelOffset`, `companionAllowedClasses` (IDs séparés par virgules, 7 = Eniripsa).
+  Code : `bot/CompanionSettings.java`, `fight/CompanionFighter.java`, `fight/ia/type/CompanionIA.java`.
 - `starloco-game-custom/src/org/starloco/locos/bot/` et `kernel/ServerSettings.java` sont
   des ajouts locaux (pas dans StarLoco upstream).
 

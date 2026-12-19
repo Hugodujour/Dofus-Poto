@@ -12,6 +12,7 @@ import org.classdump.luna.Table;
 import org.starloco.locos.area.SubArea;
 import org.starloco.locos.area.map.GameCase;
 import org.starloco.locos.area.map.GameMap;
+import org.starloco.locos.bot.BotManager;
 import org.starloco.locos.client.Player;
 import org.starloco.locos.client.other.Party;
 import org.starloco.locos.client.other.Stalk;
@@ -104,6 +105,7 @@ public class Fight {
     private String defenders = "";
     private int trainerWinner = -1;
     private int nextId = -100;
+    private int companionActionId = 0;
     private MonsterGroup monsterGroup2;
 
     private final List<Fighter> winners = new ArrayList<>();
@@ -330,6 +332,7 @@ public class Fight {
         SocketManager.GAME_SEND_ADD_IN_TEAM_PACKET_TO_MAP(this.init0.getPlayer().getCurMap(), this.init0.getId(), this.init0);
         for (Fighter f : this.team1.values())
             SocketManager.GAME_SEND_ADD_IN_TEAM_PACKET_TO_MAP(this.init0.getPlayer().getCurMap(), group.getId(), f);
+        BotManager.getInstance().attachCompanionToFight(this, false);
         SocketManager.GAME_SEND_MAP_FIGHT_GMS_PACKETS_TO_FIGHT(this, 7, this.map);
 
         mapOld.applyInitFightAction(this);
@@ -471,6 +474,7 @@ public class Fight {
         SocketManager.GAME_SEND_ADD_IN_TEAM_PACKET_TO_MAP(this.init0.getPlayer().getCurMap(), this.init0.getId(), getInit0());
         for (Fighter f : this.team1.values())
             SocketManager.GAME_SEND_ADD_IN_TEAM_PACKET_TO_MAP(this.init0.getPlayer().getCurMap(), group.getId(), f);
+        BotManager.getInstance().attachCompanionToFight(this, false);
         SocketManager.GAME_SEND_MAP_FIGHT_GMS_PACKETS_TO_FIGHT(this, 7, getMap());
 
         mapOld.applyInitFightAction(this);
@@ -1235,6 +1239,7 @@ public class Fight {
             addChevalier();
 
         this.checkTimer = false;
+        BotManager.getInstance().attachCompanionToFight(this);
         SocketManager.GAME_SEND_GIC_PACKETS_TO_FIGHT(this, 7);
         SocketManager.GAME_SEND_GS_PACKET_TO_FIGHT(this, 7);
         initOrderPlaying();
@@ -2323,6 +2328,9 @@ public class Fight {
         }
         if (getPrism() != null)
             World.world.getOnlinePlayers().stream().filter(Objects::nonNull).filter(z -> z.getAlignment() == getPrism().getAlignment()).forEach(z -> Prism.parseAttack(perso));
+        if (getState() == Constant.FIGHT_STATE_PLACE) {
+            BotManager.getInstance().attachCompanionToFight(this, true);
+        }
     }
 
     private synchronized void joinCollectorFight(final Player player,
@@ -2740,11 +2748,12 @@ public class Fight {
         Player player = fighter.getPlayer();
         GameCase Cell = getMap().getCase(cell);
         setCurAction("casting");
+        try {
 
         if (this.canCastSpell1(fighter, spell, Cell, -1)) {
             if (fighter.getPlayer() != null)
                 SocketManager.GAME_SEND_STATS_PACKET(fighter.getPlayer()); // envoi des stats du lanceur
-            if (fighter.getType() == 1 && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
+            if (fighter.getType() == 1 && player != null && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
                 int value = player.getValueOfClassObject(spell.getSpellID(), 285);
                 this.setCurFighterPa(getCurFighterPa() - (spell.getPACost() - value));
                 this.curFighterUsedPa += spell.getPACost() - value;
@@ -2787,7 +2796,7 @@ public class Fight {
                 spell.applySpellEffectToFight(this, fighter, Cell, isCC, false); // on applique les effets de l'arme
             }
             // le client ne peut continuer sans l'envoi de ce packet qui annonce le co�t en PA
-            if (fighter.getType() == 1 && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
+            if (fighter.getType() == 1 && player != null && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
                 int value = player.getValueOfClassObject(spell.getSpellID(), 285);
                 SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, 102, fighter.getId() + "", fighter.getId() + ",-" + (spell.getPACost() - value));
             } else {
@@ -2820,6 +2829,11 @@ public class Fight {
             }
         }, 1000);
         return 0;
+        } catch (RuntimeException e) {
+            this.setCurAction("");
+            e.printStackTrace();
+            return 10;
+        }
     }
 
     public void forceCastSpellMob(Fighter fighter, SortStats spell, int cell) {
@@ -2928,7 +2942,7 @@ public class Fight {
         if (spell.getSpell().hasInvalidState(caster) || !spell.getSpell().hasNeededState(caster))
             return false;
 
-        if (caster.getType() == 1 && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
+        if (caster.getType() == 1 && player != null && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
             int modi = player.getValueOfClassObject(spell.getSpellID(), 285);
             usedPA = spell.getPACost() - modi;
         } else {
@@ -2947,7 +2961,7 @@ public class Fight {
             return false;
         }
 
-        if (caster.getType() == 1 && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
+        if (caster.getType() == 1 && player != null && player.getObjectsClassSpell().containsKey(spell.getSpellID())) {
             int modi = player.getValueOfClassObject(spell.getSpellID(), 288);
             boolean modif = modi == 1;
             if (spell.isLineLaunch() && !modif && !PathFinding.casesAreInSameLine(getMap(), casterCell, cell.getId(), 'z', 70)) {
@@ -3132,6 +3146,12 @@ public class Fight {
         List<Fighter> targets = PathFinding.getEnemiesAround(fighter.getCell().getId(), getMap(), this);
         this.setCurAction("deplace");
 
+        int gaActionId = GA.id;
+        if (gaActionId == 0 && fighter instanceof CompanionFighter) {
+            companionActionId = companionActionId >= 999 ? 1 : companionActionId + 1;
+            gaActionId = companionActionId;
+        }
+
         if (!fighter.haveState(Constant.ETAT_ENRACINE)) {
             for (Fighter target : targets) {
                 if (target != null && !target.haveState(Constant.ETAT_ENRACINE) && !target.haveState(Constant.ETAT_PORTE)) {
@@ -3139,14 +3159,14 @@ public class Fight {
                     int rand = Formulas.getRandomValue(0, 99);
 
                     if (rand > esquive) {
-                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, GA.id, "104", fighter.getId() + ";", "");
+                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, gaActionId, "104", fighter.getId() + ";", "");
                         int looseAP = getCurFighterPa() * esquive / 100;
                         if (looseAP < 0)
                             looseAP = -looseAP;
                         if (getCurFighterPm() < 0)
                             setCurFighterPm(0);
-                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, GA.id, "129", fighter.getId() + "", fighter.getId() + ",-" + getCurFighterPm());
-                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, GA.id, "102", fighter.getId() + "", fighter.getId() + ",-" + looseAP);
+                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, gaActionId, "129", fighter.getId() + "", fighter.getId() + ",-" + getCurFighterPm());
+                        SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, gaActionId, "102", fighter.getId() + "", fighter.getId() + ",-" + looseAP);
                         setCurFighterPm(0);
                         setCurFighterPa(getCurFighterPa() - looseAP);
                         this.setCurAction("");
@@ -3177,12 +3197,12 @@ public class Fight {
 
         // Si le joueur n'est pas invisible
         if (!current.isHidden()) {
-            SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, GA.id, "1", current.getId() + "", "a" + World.world.getCryptManager().cellID_To_Code(fighter.getCell().getId()) + newPath);
+            SocketManager.GAME_SEND_GA_PACKET_TO_FIGHT(this, 7, gaActionId, "1", current.getId() + "", "a" + World.world.getCryptManager().cellID_To_Code(fighter.getCell().getId()) + newPath);
         } else {
             if (current.getPlayer() != null) {
-                // On envoie le path qu'au joueur qui se d�place
+                // On envoie le path qu'au joueur qui se déplace
                 GameClient out = current.getPlayer().getGameClient();
-                SocketManager.GAME_SEND_GA_PACKET(out, GA.id + "", "1", current.getId() + "", "a" + World.world.getCryptManager().cellID_To_Code(fighter.getCell().getId()) + newPath);
+                SocketManager.GAME_SEND_GA_PACKET(out, gaActionId + "", "1", current.getId() + "", "a" + World.world.getCryptManager().cellID_To_Code(fighter.getCell().getId()) + newPath);
             }
         }
 
@@ -3554,16 +3574,229 @@ public class Fight {
         for (int a = 0; a < getStart1().size(); a++)
             if (getStart1() != null && getStart1().get(a) != null && getStart1().get(a).getId() == cell)
                 valid2 = true;
-        if (getState() != 2 || isOccuped(cell) || player.isReady() || team == 0 && !valid1 || team == 1 && !valid2)
+        if (getState() != 2 || player.isReady() || team == 0 && !valid1 || team == 1 && !valid2)
             return;
-        fighter.getCell().removeFighter(fighter);
-        fighter.setCell(getMap().getCase(cell));
-        getMap().getCase(cell).addFighter(fighter);
+        GameCase targetCase = getMap().getCase(cell);
+        if (targetCase == null)
+            return;
+        Fighter occupant = targetCase.getFirstFighter();
+        if (occupant != null) {
+            // Echange de place avec son propre compagnon pendant la phase de placement.
+            if (!(occupant instanceof CompanionFighter) || occupant.getTeam() != team
+                    || occupant.getInvocator() != fighter) {
+                return;
+            }
+            GameCase oldCase = fighter.getCell();
+            oldCase.removeFighter(fighter);
+            targetCase.removeFighter(occupant);
+            fighter.setCell(targetCase);
+            targetCase.addFighter(fighter);
+            occupant.setCell(oldCase);
+            oldCase.addFighter(occupant);
+            SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, fighter.getId(), cell);
+            SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, occupant.getId(), oldCase.getId());
+            return;
+        }
+        GameCase oldCase = fighter.getCell();
+        oldCase.removeFighter(fighter);
+        fighter.setCell(targetCase);
+        targetCase.addFighter(fighter);
         SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, player.getId(), cell);
+        // Le compagnon se deplace a l'ancienne case du joueur (sinon il bloquerait
+        // indefiniment une case puisque le client ignore les clics sur une case occupee).
+        // Sauf si le joueur clique sur la case que le compagnon vient de liberer :
+        // l'echange est alors complete (le compagnon reste sur l'ancienne case du joueur).
+        moveCompanionToPlacementCell(fighter, oldCase, targetCase);
+    }
+
+    private void moveCompanionToPlacementCell(Fighter owner, GameCase oldPlayerCase, GameCase playerNewCase) {
+        if (owner == null) {
+            return;
+        }
+        for (int team = 0; team <= 1; team++) {
+            Map<Integer, Fighter> teamMap = team == 0 ? this.team0 : this.team1;
+            for (Fighter f : new ArrayList<>(teamMap.values())) {
+                if (!(f instanceof CompanionFighter) || f.getInvocator() != owner || f.isDead()) {
+                    continue;
+                }
+                CompanionFighter companion = (CompanionFighter) f;
+                // Echange direct en 2 clics : le joueur reprend la case que le compagnon
+                // occupait avant de suivre ; le compagnon reste ou il est.
+                if (playerNewCase != null && companion.getPreviousCellId() == playerNewCase.getId()) {
+                    companion.setPreviousCellId(0);
+                    return;
+                }
+                if (oldPlayerCase == null || !oldPlayerCase.getFighters().isEmpty()) {
+                    return;
+                }
+                GameCase old = companion.getCell();
+                if (old == oldPlayerCase) {
+                    return;
+                }
+                int vacated = old == null ? 0 : old.getId();
+                if (old != null) {
+                    old.removeFighter(companion);
+                }
+                companion.setCell(oldPlayerCase);
+                oldPlayerCase.addFighter(companion);
+                companion.setPreviousCellId(vacated);
+                SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, companion.getId(), oldPlayerCase.getId());
+                return;
+            }
+        }
+    }
+
+    /** Echange direct joueur <-> compagnon en phase de placement (commande). */
+    public synchronized boolean swapWithCompanion(Player player) {
+        Fighter fighter = getFighterByPerso(player);
+        if (fighter == null || getState() != Constant.FIGHT_STATE_PLACE || player.isReady()) {
+            return false;
+        }
+        Fighter companion = null;
+        for (Fighter f : this.team0.values()) {
+            if (f instanceof CompanionFighter && f.getInvocator() == fighter && !f.isDead()) {
+                companion = f;
+                break;
+            }
+        }
+        if (companion == null)
+            return false;
+        GameCase a = fighter.getCell();
+        GameCase b = companion.getCell();
+        if (a == null || b == null || a == b)
+            return false;
+        a.removeFighter(fighter);
+        b.removeFighter(companion);
+        fighter.setCell(b);
+        b.addFighter(fighter);
+        companion.setCell(a);
+        a.addFighter(companion);
+        ((CompanionFighter) companion).setPreviousCellId(0);
+        SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, fighter.getId(), b.getId());
+        SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, companion.getId(), a.getId());
+        return true;
+    }
+
+    /**
+     * Echange de position en phase de placement (paquet client fE&lt;fighterId&gt;),
+     * typiquement entre le joueur et son compagnon.
+     */
+    public synchronized void exchangePlaceWithFighter(Player player, int targetFighterId) {
+        Fighter fighter = getFighterByPerso(player);
+        if (fighter == null || getState() != Constant.FIGHT_STATE_PLACE || player.isReady()) {
+            return;
+        }
+        Fighter target = this.team0.get(targetFighterId);
+        if (target == null) {
+            target = this.team1.get(targetFighterId);
+        }
+        if (target == null) {
+            // Certains paquets fE portent la cellule cible plutot que l'id du combattant.
+            exchangePlace(player, targetFighterId);
+            return;
+        }
+        if (target == fighter || target.getTeam() != fighter.getTeam()) {
+            return;
+        }
+        boolean isOwnCompanion = target instanceof CompanionFighter && target.getInvocator() == fighter;
+        if (!isOwnCompanion && target.getPlayer() == null) {
+            return;
+        }
+        int team = fighter.getTeam();
+        int targetCell = target.getCell() == null ? -1 : target.getCell().getId();
+        boolean valid = false;
+        if (team == 0) {
+            for (GameCase c : getStart0()) {
+                if (c != null && c.getId() == targetCell) {
+                    valid = true;
+                    break;
+                }
+            }
+        } else {
+            for (GameCase c : getStart1()) {
+                if (c != null && c.getId() == targetCell) {
+                    valid = true;
+                    break;
+                }
+            }
+        }
+        if (!valid) {
+            return;
+        }
+        GameCase oldCase = fighter.getCell();
+        GameCase newCase = target.getCell();
+        if (oldCase == null || newCase == null || oldCase == newCase) {
+            return;
+        }
+        oldCase.removeFighter(fighter);
+        newCase.removeFighter(target);
+        fighter.setCell(newCase);
+        newCase.addFighter(fighter);
+        target.setCell(oldCase);
+        oldCase.addFighter(target);
+        SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, fighter.getId(), newCase.getId());
+        SocketManager.GAME_SEND_FIGHT_CHANGE_PLACE_PACKET_TO_FIGHT(this, 3, target.getId(), oldCase.getId());
     }
 
     public boolean isOccuped(int cell) {
         return getMap().getCase(cell) == null || !getMap().getCase(cell).getFighters().isEmpty();
+    }
+
+    /**
+     * Cherche une case libre pour le compagnon (de preference dans la zone de
+     * placement de son equipe, au plus pres de son proprietaire, sinon n'importe
+     * quelle case marchable libre de la carte du combat).
+     */
+    public GameCase findFreeCellForCompanion(Fighter near) {
+        int nearCell = near != null && near.getCell() != null ? near.getCell().getId() : 0;
+        GameCase best = null;
+        int bestDist = Integer.MAX_VALUE;
+        if (getStart0() != null) {
+            for (GameCase c : getStart0()) {
+                if (c == null || !c.getFighters().isEmpty()) {
+                    continue;
+                }
+                int dist = nearCell > 0 ? PathFinding.getDistanceBetween(map, nearCell, c.getId()) : 0;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = c;
+                }
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        if (map != null) {
+            for (GameCase c : map.getCases()) {
+                if (c == null || !c.getFighters().isEmpty() || !c.isWalkable(true, true, -1)) {
+                    continue;
+                }
+                int dist = nearCell > 0 ? PathFinding.getDistanceBetween(map, nearCell, c.getId()) : 0;
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = c;
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean isPlacementCell(int cellId) {
+        if (getStart0() != null) {
+            for (GameCase c : getStart0()) {
+                if (c != null && c.getId() == cellId) {
+                    return true;
+                }
+            }
+        }
+        if (getStart1() != null) {
+            for (GameCase c : getStart1()) {
+                if (c != null && c.getId() == cellId) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public int getNextLowerFighterGuid() {
@@ -3838,15 +4071,21 @@ public class Fight {
             return;
         }
 
-        for (int a = 0; a < this.team0.size(); a++)
-            if (!this.team0.get(this.team0.keySet().toArray()[a]).getPlayer().isReady())
+        for (Fighter f : this.team0.values()) {
+            if (f == null || f.getPlayer() == null)
+                continue;
+            if (!f.getPlayer().isReady())
                 val = false;
+        }
 
         if (getType() != 4 && getType() != 5 && getType() != 7
                 && getType() != Constant.FIGHT_TYPE_CONQUETE)
-            for (int a = 0; a < this.team1.size(); a++)
-                if (!this.team1.get(this.team1.keySet().toArray()[a]).getPlayer().isReady())
+            for (Fighter f : this.team1.values()) {
+                if (f == null || f.getPlayer() == null)
+                    continue;
+                if (!f.getPlayer().isReady())
                     val = false;
+            }
 
         if (getType() == 5 || getType() == 2)
             val = false;
@@ -4480,7 +4719,7 @@ public class Fight {
             Entry<Integer, Fighter> entry = iterator.next();
             Fighter fighter = entry.getValue();
 
-            if (fighter.isInvocation() && fighter.getMob() != null && fighter.getMob().getTemplate().getId() != 285)
+            if (fighter.isInvocation() && (fighter.getMob() == null || fighter.getMob().getTemplate().getId() != 285))
                 iterator.remove();
             if (fighter instanceof CloneFighter) iterator.remove();
         }
@@ -4490,7 +4729,7 @@ public class Fight {
             Entry<Integer, Fighter> entry = iterator.next();
             Fighter fighter = entry.getValue();
 
-            if (fighter.isInvocation() && fighter.getMob() != null && fighter.getMob().getTemplate().getId() != 285)
+            if (fighter.isInvocation() && (fighter.getMob() == null || fighter.getMob().getTemplate().getId() != 285))
                 iterator.remove();
             if (fighter instanceof CloneFighter) iterator.remove();
         }
